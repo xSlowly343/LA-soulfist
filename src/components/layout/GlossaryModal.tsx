@@ -20,7 +20,7 @@ const GLOSSARY_CATEGORIES: readonly { id: GlossaryFilterId; label: string }[] = 
   { id: 'rune', label: 'Руны' },
   { id: 'ark-passive', label: 'Система А.Р.К.' },
   { id: 'ark-grid', label: 'Созвездия' },
-  { id: 'stat', label: 'Статы' },
+  { id: 'stat', label: 'Характеристики' },
 ] as const;
 
 const CATEGORY_LABELS: Record<GlossaryEntry['category'], string> = {
@@ -98,13 +98,7 @@ export function GlossaryModal({ isOpen, onClose, entries }: GlossaryModalProps) 
       }
       if (!normalized) return true;
 
-      const haystack = [
-        entry.name.ru,
-        entry.name.en,
-        entry.name.slang ?? '',
-        entry.name.kr ?? '',
-        entry.description,
-      ]
+      const haystack = [entry.name.ru, entry.name.slang ?? '', entry.description]
         .join(' ')
         .toLowerCase();
 
@@ -116,7 +110,7 @@ export function GlossaryModal({ isOpen, onClose, entries }: GlossaryModalProps) 
 
   return (
     <div
-      className="fixed inset-0 flex items-center justify-center p-3 sm:p-6"
+      className="fixed inset-0 flex items-center justify-center p-3 sm:p-5"
       style={{ zIndex: 'var(--z-modal)' }}
     >
       {/* Backdrop scrim */}
@@ -126,25 +120,25 @@ export function GlossaryModal({ isOpen, onClose, entries }: GlossaryModalProps) 
         onClick={onClose}
       />
 
-      {/* Modal dialog container */}
+      {/* Minimalist flat-surface dialog */}
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="glossary-modal-title"
-        className="relative flex max-h-[88svh] w-full max-w-[880px] flex-col overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-rule)] bg-[var(--color-paper-2)]"
+        className="relative flex max-h-[86svh] w-full max-w-[820px] flex-col overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-rule)] bg-[var(--color-paper-2)]"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between gap-4 border-b border-[var(--color-rule)] px-5 py-4 sm:px-6">
-          <div className="flex items-center gap-2.5 min-w-0">
+        {/* Compact Header */}
+        <div className="flex items-center justify-between gap-4 border-b border-[var(--color-rule)] px-4 py-3.5 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2.5">
             <BookOpen
               className="h-5 w-5 shrink-0 text-[var(--color-seal)]"
               aria-hidden="true"
             />
             <h2
               id="glossary-modal-title"
-              className="font-display-anikka text-2xl font-semibold text-[var(--color-ink)]"
+              className="font-display-anikka text-xl font-semibold text-[var(--color-ink)] sm:text-2xl"
             >
-              Словарь терминов RU / EN
+              Словарь терминов Ки-мастера
             </h2>
           </div>
 
@@ -152,21 +146,21 @@ export function GlossaryModal({ isOpen, onClose, entries }: GlossaryModalProps) 
             type="button"
             onClick={onClose}
             aria-label="Закрыть словарь терминов"
-            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] transition-colors duration-[var(--dur-short)] hover:border-[var(--accent-border)] hover:text-[var(--color-ink)] active:translate-y-px"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] leading-6 text-[var(--color-ink-2)] transition-colors duration-[var(--dur-short)] hover:border-[var(--accent-border)] hover:text-[var(--color-ink)] active:translate-y-px"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Search & Category Controls */}
-        <div className="border-b border-[var(--color-rule)] bg-[var(--color-paper)] px-5 py-4 sm:px-6">
-          <div className="flex flex-col gap-3">
+        {/* Search & Category Filter Well */}
+        <div className="border-b border-[var(--color-rule)] bg-[var(--color-paper)] px-4 py-3.5 sm:px-5">
+          <div className="flex flex-col gap-2.5">
             <div>
               <label
                 htmlFor="glossary-search-input"
-                className="mb-1.5 block text-sm font-medium text-[var(--color-ink-2)]"
+                className="mb-1.5 block text-xs font-medium text-[var(--color-ink-2)]"
               >
-                Поиск по русскому, английскому или сленговому названию
+                Поиск по названию, сокращению или описанию
               </label>
               <div className="relative">
                 <Search
@@ -179,8 +173,8 @@ export function GlossaryModal({ isOpen, onClose, entries }: GlossaryModalProps) 
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Например: Воплощение Силы, Агель, Шэнь, Моргенштерн..."
-                  className="min-h-11 w-full rounded-[var(--radius-sm)] border border-[var(--color-muted)] bg-[var(--color-paper-2)] py-2 pr-4 pl-10 text-base text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--color-focus)]"
+                  placeholder="Например: Воплощение Силы, энергия шэнь, Моргенштерн..."
+                  className="min-h-11 w-full rounded-[var(--radius-sm)] border border-[var(--color-muted)] bg-[var(--color-paper-2)] py-2 pr-4 pl-10 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--color-focus)] sm:text-base"
                 />
               </div>
             </div>
@@ -198,7 +192,7 @@ export function GlossaryModal({ isOpen, onClose, entries }: GlossaryModalProps) 
                     type="button"
                     onClick={() => setCategory(item.id)}
                     aria-pressed={isSelected}
-                    className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-[var(--radius-sm)] border px-3 py-2 text-xs font-medium leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px ${
+                    className={`inline-flex min-h-10 items-center whitespace-nowrap rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px ${
                       isSelected
                         ? 'border-[var(--accent-border-strong)] bg-[var(--color-accent)] text-[var(--color-accent-ink)]'
                         : 'border-[var(--color-rule)] bg-[var(--color-paper-2)] text-[var(--color-ink-2)] hover:border-[var(--accent-border)] hover:text-[var(--color-ink)]'
@@ -213,15 +207,15 @@ export function GlossaryModal({ isOpen, onClose, entries }: GlossaryModalProps) 
         </div>
 
         {/* Term list */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6">
-          <div className="mb-3 flex items-center justify-between text-xs text-[var(--color-muted)]">
+        <div className="flex-1 overflow-y-auto px-4 py-3.5 sm:px-5">
+          <div className="mb-2.5 flex items-center justify-between text-xs text-[var(--color-muted)]">
             <span role="status" aria-live="polite" className="font-tabular">
               Найдено терминов: {filteredEntries.length} из {entries.length}
             </span>
           </div>
 
           {filteredEntries.length === 0 ? (
-            <div className="flex flex-col items-start gap-3 rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col items-start gap-3 rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] p-4 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm text-[var(--color-ink-2)]">
                 По запросу ничего не найдено. Попробуйте другой термин или сбросьте фильтры.
               </p>
@@ -240,42 +234,34 @@ export function GlossaryModal({ isOpen, onClose, entries }: GlossaryModalProps) 
           ) : (
             <ul className="divide-y divide-[var(--border-subtle)]">
               {filteredEntries.map((entry) => (
-                <li key={entry.id} className="flex items-start gap-3.5 py-4 first:pt-1 last:pb-1">
+                <li key={entry.id} className="flex items-start gap-3 py-3 first:pt-1 last:pb-1">
                   {entry.iconKey && (
                     <GameIcon
                       iconKey={entry.iconKey}
                       category={mapGlossaryCategoryToIconCategory(entry.category)}
                       label={entry.name.ru}
-                      size={38}
+                      size={34}
                     />
                   )}
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                        <span className="text-base font-semibold text-[var(--color-ink)]">
-                          {entry.name.ru}
-                        </span>
-                        {entry.name.en && (
-                          <span className="text-sm text-[var(--color-accent)]">
-                            {entry.name.en}
-                          </span>
-                        )}
-                      </div>
+                      <span className="text-sm font-semibold text-[var(--color-ink)] sm:text-base">
+                        {entry.name.ru}
+                      </span>
 
-                      <span className="rounded-[var(--radius-xs)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-2 py-0.5 text-xs text-[var(--color-ink-2)]">
+                      <span className="rounded-[var(--radius-xs)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-2 py-0.5 text-[11px] text-[var(--color-ink-2)]">
                         {CATEGORY_LABELS[entry.category]}
                       </span>
                     </div>
 
-                    {(entry.name.slang || entry.name.kr) && (
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--color-muted)]">
-                        {entry.name.slang && <span>Сленг: {entry.name.slang}</span>}
-                        {entry.name.kr && <span>KR: {entry.name.kr}</span>}
-                      </div>
+                    {entry.name.slang && (
+                      <p className="mt-0.5 text-xs text-[var(--color-muted)]">
+                        Сокращение: {entry.name.slang}
+                      </p>
                     )}
 
-                    <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-ink-2)]">
+                    <p className="mt-1 text-sm leading-relaxed text-[var(--color-ink-2)]">
                       {entry.description}
                     </p>
 

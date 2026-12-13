@@ -12,7 +12,6 @@ import { loadIconManifest } from '@/utils/assetPath';
 
 const VALID_SPECS: readonly SpecId[] = ['rs', 'eo'] as const;
 const VALID_CORES: readonly CoreId[] = ['111', '222', '333'] as const;
-const STORAGE_EN_KEY = 'la-soulfist:show-en-terms';
 
 export const CORE_OPTIONS: readonly { id: CoreId; label: string; shortLabel: string }[] = [
   { id: '111', label: '111', shortLabel: '111' },
@@ -23,16 +22,12 @@ export const CORE_OPTIONS: readonly { id: CoreId; label: string; shortLabel: str
 export const SPEC_LABELS: Record<SpecId, LocalizedName> = {
   rs: {
     ru: 'Воплощение Силы',
-    en: 'Robust Spirit',
-    slang: 'RS / РС',
-    kr: '역천지체',
+    slang: 'RS',
   },
   eo: {
     ru: 'Путь Отрешения',
-    en: 'Supreme Art',
-    slang: 'SA / ex-Медитация / EO',
-    kr: '무상신공',
-    note: 'Заменило прежнюю ветку «Медитация» (Energy Overflow) в обновлении «Повелитель времени» от 16.09.2026',
+    slang: 'SA',
+    note: 'Заменило прежнюю ветку «Медитация» в обновлении «Повелитель времени» от 16.09.2026',
   },
 };
 
@@ -48,14 +43,13 @@ interface ParsedRouteState {
   spec: SpecId;
   core: CoreId;
   section?: string;
-  showEnTerms?: boolean;
 }
 
 /**
- * Parses URL hash & search params so direct shareable links work seamlessly:
- * - `#rs-111`, `#eo-333`, `#eo` (legacy `#rs-base` / `?core=base` safely fallback to `111`)
+ * Разбирает URL-хэш и query-параметры для прямых ссылок на сборку:
+ * - `#rs-111`, `#eo-333`, `#eo` (устаревшие `#rs-base` / `?core=base` переводятся на `111`)
  * - `#rs-111/rotations`
- * - `?spec=eo&core=222&en=1`
+ * - `?spec=eo&core=222`
  */
 function parseUrlState(): ParsedRouteState {
   const defaults: ParsedRouteState = {
@@ -70,7 +64,6 @@ function parseUrlState(): ParsedRouteState {
   const params = new URLSearchParams(window.location.search);
   const querySpec = params.get('spec')?.toLowerCase();
   const queryCore = params.get('core')?.toLowerCase();
-  const queryEn = params.get('en');
 
   let spec: SpecId = isSpecId(querySpec) ? querySpec : defaults.spec;
   let core: CoreId = isCoreId(queryCore) ? queryCore : defaults.core;
@@ -97,29 +90,11 @@ function parseUrlState(): ParsedRouteState {
       core = '111';
       if (sectionPart) section = sectionPart;
     } else {
-      // Standard in-page section anchor like `#calculator`
       section = rawHash;
     }
   }
 
-  let showEnTerms: boolean | undefined;
-  if (queryEn === '1' || queryEn === 'true') {
-    showEnTerms = true;
-  } else if (queryEn === '0' || queryEn === 'false') {
-    showEnTerms = false;
-  }
-
-  return { spec, core, section, showEnTerms };
-}
-
-function readStoredShowEn(initialFromUrl?: boolean): boolean {
-  if (typeof initialFromUrl === 'boolean') return initialFromUrl;
-  if (typeof window === 'undefined') return false;
-  try {
-    return window.localStorage.getItem(STORAGE_EN_KEY) === '1';
-  } catch {
-    return false;
-  }
+  return { spec, core, section };
 }
 
 function buildHashString(spec: SpecId, core: CoreId, section?: string): string {
@@ -131,18 +106,15 @@ export interface GuideContextValue {
   spec: SpecId;
   core: CoreId;
   buildId: `${SpecId}-${CoreId}`;
-  showEnTerms: boolean;
   iconManifest: IconManifest | null;
   setSpec: (spec: SpecId) => void;
   setCore: (core: CoreId) => void;
   selectBuild: (spec: SpecId, core: CoreId) => void;
-  setShowEnTerms: (show: boolean) => void;
-  toggleShowEnTerms: () => void;
-  /** Formats a LocalizedName respecting the RU↔EN toggle */
+  /** Возвращает чисто русское официальное название термина */
   formatTerm: (name: LocalizedName) => string;
-  /** Returns secondary subtitle (EN / slang) for tooltips or muted captions */
+  /** Совместимость со старыми вызовами: в чисто русской версии всегда undefined */
   getSecondaryTerm: (name: LocalizedName) => string | undefined;
-  /** Generates a full shareable URL for the current (or targeted) spec + core + optional section */
+  /** Формирует прямую ссылку на текущую сборку и раздел */
   getShareUrl: (sectionId?: string) => string;
 }
 
@@ -153,12 +125,8 @@ export function GuideProvider({ children }: { children: ReactNode }) {
 
   const [spec, setSpecState] = useState<SpecId>(initialRoute.spec);
   const [core, setCoreState] = useState<CoreId>(initialRoute.core);
-  const [showEnTerms, setShowEnTermsState] = useState<boolean>(() =>
-    readStoredShowEn(initialRoute.showEnTerms),
-  );
   const [iconManifest, setIconManifest] = useState<IconManifest | null>(null);
 
-  // Load local icon manifest once on mount
   useEffect(() => {
     let active = true;
     loadIconManifest().then((manifest) => {
@@ -171,12 +139,10 @@ export function GuideProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Sync `data-spec` on <html> for spec-reactive CSS custom properties
   useEffect(() => {
     document.documentElement.setAttribute('data-spec', spec);
   }, [spec]);
 
-  // Sync URL hash cleanly without disturbing scroll position
   const syncUrlHash = useCallback((nextSpec: SpecId, nextCore: CoreId) => {
     if (typeof window === 'undefined') return;
     const currentHash = window.location.hash.replace(/^#/, '');
@@ -191,7 +157,6 @@ export function GuideProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Ensure initial URL reflects active state when opened with query params, legacy `#*-base`, or empty hash
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const currentHash = window.location.hash.replace(/^#/, '');
@@ -204,15 +169,11 @@ export function GuideProvider({ children }: { children: ReactNode }) {
     }
   }, [spec, core, syncUrlHash]);
 
-  // React to manual hash changes or browser navigation (e.g. pasting #eo-333)
   useEffect(() => {
     const handleHashChange = () => {
       const parsed = parseUrlState();
       setSpecState(parsed.spec);
       setCoreState(parsed.core);
-      if (typeof parsed.showEnTerms === 'boolean') {
-        setShowEnTermsState(parsed.showEnTerms);
-      }
       if (parsed.section) {
         const el = document.getElementById(parsed.section);
         el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -248,42 +209,11 @@ export function GuideProvider({ children }: { children: ReactNode }) {
     [syncUrlHash],
   );
 
-  const setShowEnTerms = useCallback((show: boolean) => {
-    setShowEnTermsState(show);
-    try {
-      window.localStorage.setItem(STORAGE_EN_KEY, show ? '1' : '0');
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
-  const toggleShowEnTerms = useCallback(() => {
-    setShowEnTerms(!showEnTerms);
-  }, [setShowEnTerms, showEnTerms]);
-
-  const formatTerm = useCallback(
-    (name: LocalizedName): string => {
-      if (!showEnTerms) return name.ru;
-      if (!name.en || name.en.toLowerCase() === name.ru.toLowerCase()) {
-        return name.ru;
-      }
-      return `${name.ru} (${name.en})`;
-    },
-    [showEnTerms],
-  );
+  const formatTerm = useCallback((name: LocalizedName): string => name.ru, []);
 
   const getSecondaryTerm = useCallback(
-    (name: LocalizedName): string | undefined => {
-      const parts: string[] = [];
-      if (!showEnTerms && name.en && name.en.toLowerCase() !== name.ru.toLowerCase()) {
-        parts.push(name.en);
-      }
-      if (name.slang) {
-        parts.push(name.slang);
-      }
-      return parts.length > 0 ? parts.join(' / ') : undefined;
-    },
-    [showEnTerms],
+    (_name: LocalizedName): string | undefined => undefined,
+    [],
   );
 
   const getShareUrl = useCallback(
@@ -292,11 +222,11 @@ export function GuideProvider({ children }: { children: ReactNode }) {
         return buildHashString(spec, core, sectionId);
       }
       const url = new URL(window.location.href);
-      url.search = showEnTerms ? '?en=1' : '';
+      url.search = '';
       url.hash = buildHashString(spec, core, sectionId);
       return url.toString();
     },
-    [spec, core, showEnTerms],
+    [spec, core],
   );
 
   const value = useMemo<GuideContextValue>(
@@ -304,13 +234,10 @@ export function GuideProvider({ children }: { children: ReactNode }) {
       spec,
       core,
       buildId: `${spec}-${core}`,
-      showEnTerms,
       iconManifest,
       setSpec,
       setCore,
       selectBuild,
-      setShowEnTerms,
-      toggleShowEnTerms,
       formatTerm,
       getSecondaryTerm,
       getShareUrl,
@@ -318,13 +245,10 @@ export function GuideProvider({ children }: { children: ReactNode }) {
     [
       spec,
       core,
-      showEnTerms,
       iconManifest,
       setSpec,
       setCore,
       selectBuild,
-      setShowEnTerms,
-      toggleShowEnTerms,
       formatTerm,
       getSecondaryTerm,
       getShareUrl,

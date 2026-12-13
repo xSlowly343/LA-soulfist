@@ -1,14 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import {
-  AlertTriangle,
-  Check,
-  ChevronDown,
-  Info,
-  Languages,
-  Plus,
-} from 'lucide-react';
-import { SPEC_LABELS, useGuide } from '@/context/GuideContext';
+import { AlertTriangle, Check, ChevronDown, Plus } from 'lucide-react';
+import { SPEC_LABELS } from '@/context/GuideContext';
 import type {
   ArkGridBuild,
   ArkGridCore,
@@ -30,21 +23,18 @@ const SLOT_ORDER: readonly ArkGridSlotType[] = ['sun', 'moon', 'star'] as const;
 
 const SLOT_META: Record<
   ArkGridSlotType,
-  { labelRu: string; labelEn: string; accentVar: string }
+  { label: string; accentVar: string }
 > = {
   sun: {
-    labelRu: 'Солнце',
-    labelEn: 'Sun',
+    label: 'Солнце',
     accentVar: 'var(--core-sun)',
   },
   moon: {
-    labelRu: 'Луна',
-    labelEn: 'Moon',
+    label: 'Луна',
     accentVar: 'var(--core-moon)',
   },
   star: {
-    labelRu: 'Звезда',
-    labelEn: 'Star',
+    label: 'Звезда',
     accentVar: 'var(--core-star)',
   },
 };
@@ -70,22 +60,14 @@ function stripCorePrefixRu(nameRu: string): string {
   return nameRu.replace(/^(?:Солнце|Луна|Звезда)\s+(?:Порядка|Хаоса)\s*:\s*/i, '');
 }
 
-function stripCorePrefixEn(nameEn: string): string {
-  return nameEn.replace(/^(?:Order|Chaos)\s+(?:Sun|Moon|Star)\s*:\s*/i, '');
-}
-
-function formatThresholdLabel(
+function formatThresholdPoints(
   points: number,
   thresholds?: ArkGridThreshold[],
 ): string {
   if (points === 18 && thresholds && !thresholds.some((t) => t.points > 18)) {
-    return '18–20P';
+    return '18–20';
   }
-  return `${points}P`;
-}
-
-function getCoreKrLabel(coreItem: ArkGridCore): string | undefined {
-  return coreItem.krLabel || coreItem.name.kr || undefined;
+  return `${points}`;
 }
 
 export function ArkGridSection({
@@ -94,7 +76,6 @@ export function ArkGridSection({
   core,
   compact = true,
 }: ArkGridSectionProps) {
-  const { formatTerm, getSecondaryTerm, showEnTerms } = useGuide();
   const idPrefix = useId();
 
   const sortedOrderCores = useMemo(() => {
@@ -113,13 +94,13 @@ export function ArkGridSection({
   const [selectedPoints, setSelectedPoints] = useState<number | 'all'>('all');
   const [synergyOpen, setSynergyOpen] = useState<boolean>(() => !compact);
 
-  // Reset expanded core when switching spec or core pattern
+  // Сброс раскрытого ядра при смене стойки или комплекта
   useEffect(() => {
     setExpandedCoreId(null);
     setSelectedPoints('all');
   }, [spec, core, arkGrid]);
 
-  // Collapse active core accordion on Escape
+  // Закрытие раскрытого ядра по Escape
   useEffect(() => {
     if (!expandedCoreId) return;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -143,9 +124,6 @@ export function ArkGridSection({
     const slotInfo = SLOT_META[coreItem.slot];
     const accentVar = getCoreAccentVar(coreItem);
     const shortNameRu = stripCorePrefixRu(coreItem.name.ru);
-    const shortNameEn = coreItem.name.en ? stripCorePrefixEn(coreItem.name.en) : '';
-    const secondary = getSecondaryTerm(coreItem.name);
-    const krLabel = getCoreKrLabel(coreItem);
 
     return (
       <li key={coreItem.id} className="min-w-0">
@@ -180,32 +158,19 @@ export function ArkGridSection({
               className="mr-1.5 text-xs font-medium"
               style={{ color: accentVar }}
             >
-              {slotInfo.labelRu}
+              {slotInfo.label}
             </span>
             <span className="font-medium text-ink">{shortNameRu}</span>
-            {showEnTerms && shortNameEn && (
-              <span className="ml-1.5 text-xs font-normal text-ink-muted">
-                ({shortNameEn})
-              </span>
-            )}
           </span>
 
           <span className="flex shrink-0 items-center gap-1.5">
-            {coreItem.localizationStatus === 'community-ru' && (
-              <>
-                <Languages
-                  className="h-3.5 w-3.5 shrink-0 text-seal"
-                  aria-hidden="true"
-                />
-                <span className="sr-only">Перевод сообщества</span>
-              </>
-            )}
             {coreItem.minPointsThreshold !== undefined && (
-              <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
-                <span className="text-xs text-ink-muted">от</span>
-                <span className="font-tabular text-xs font-semibold text-ink">
-                  {coreItem.minPointsThreshold}P
+              <span className="inline-flex items-baseline gap-1 whitespace-nowrap text-xs">
+                <span className="text-ink-muted">от</span>
+                <span className="font-tabular font-semibold text-ink">
+                  {coreItem.minPointsThreshold}
                 </span>
+                <span className="text-ink-muted">оч.</span>
               </span>
             )}
             <ChevronDown
@@ -227,31 +192,14 @@ export function ArkGridSection({
               transition={{ duration: 0.16, ease: MARTIAL_EASE }}
               className="border-t border-[var(--border-subtle)] bg-paper px-3 py-3"
             >
-              {/* Full Name & Provenance */}
+              {/* Полное русское название ядра */}
               <div className="min-w-0">
                 <p className="text-sm font-semibold leading-snug text-ink">
-                  {formatTerm(coreItem.name)}
+                  {coreItem.name.ru}
                 </p>
-                {(secondary || krLabel) && (
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    {[secondary, krLabel].filter(Boolean).join(' / ')}
-                  </p>
-                )}
               </div>
 
-              {coreItem.localizationStatus === 'community-ru' && (
-                <p className="mt-2 flex items-start gap-1.5 border-l-2 border-seal pl-2 text-xs leading-relaxed text-ink-2">
-                  <Languages
-                    className="mt-[2px] h-3.5 w-3.5 shrink-0 text-seal"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    Перевод сообщества с KR/EN — в клиенте Lost Ark RU название может отличаться.
-                  </span>
-                </p>
-              )}
-
-              {/* Threshold Pills (10P / 14P / 17P / 18-20P) */}
+              {/* Пороги очков (10 оч. / 14 оч. / 17 оч. / 18–20 оч.) */}
               {coreItem.thresholds && coreItem.thresholds.length > 0 && (
                 <div className="mt-2.5">
                   <div
@@ -278,13 +226,18 @@ export function ArkGridSection({
 
                     {coreItem.thresholds.map((threshold) => {
                       const isSelected = selectedPoints === threshold.points;
+                      const rangeLabel = formatThresholdPoints(
+                        threshold.points,
+                        coreItem.thresholds,
+                      );
+
                       return (
                         <button
                           key={threshold.points}
                           type="button"
                           aria-pressed={isSelected}
                           onClick={() => setSelectedPoints(threshold.points)}
-                          className="font-tabular min-h-[34px] whitespace-nowrap rounded-[var(--radius-sm)] border px-2.5 py-[4px] text-xs font-semibold leading-6 transition-[border-color,background-color,color] duration-[var(--dur-micro)] hover:bg-paper-3 active:translate-y-[1px]"
+                          className="min-h-[34px] whitespace-nowrap rounded-[var(--radius-sm)] border px-2.5 py-[4px] text-xs leading-6 transition-[border-color,background-color,color] duration-[var(--dur-micro)] hover:bg-paper-3 active:translate-y-[1px]"
                           style={{
                             backgroundColor: isSelected
                               ? `color-mix(in oklch, ${accentVar} 18%, var(--color-paper-3))`
@@ -293,7 +246,8 @@ export function ArkGridSection({
                             color: isSelected ? 'var(--color-ink)' : 'var(--color-ink-2)',
                           }}
                         >
-                          {formatThresholdLabel(threshold.points, coreItem.thresholds)}
+                          <span className="font-tabular font-semibold">{rangeLabel}</span>{' '}
+                          <span className="font-medium">оч.</span>
                         </button>
                       );
                     })}
@@ -304,6 +258,10 @@ export function ArkGridSection({
                       const isUnlocked =
                         selectedPoints === 'all' || threshold.points <= selectedPoints;
                       const isExact = selectedPoints === threshold.points;
+                      const rangeLabel = formatThresholdPoints(
+                        threshold.points,
+                        coreItem.thresholds,
+                      );
 
                       return (
                         <li
@@ -311,7 +269,7 @@ export function ArkGridSection({
                           className="flex items-start gap-2 py-1.5"
                         >
                           <span
-                            className="font-tabular mt-[1px] inline-flex min-w-[46px] shrink-0 items-center justify-center rounded-[var(--radius-xs)] border px-1.5 py-[1px] text-[11px] font-semibold"
+                            className="mt-[1px] inline-flex min-w-[64px] shrink-0 items-baseline justify-center gap-0.5 whitespace-nowrap rounded-[var(--radius-xs)] border px-1.5 py-[1px] text-[11px]"
                             style={{
                               borderColor: isExact
                                 ? accentVar
@@ -324,7 +282,8 @@ export function ArkGridSection({
                               color: isUnlocked ? 'var(--color-ink)' : 'var(--color-muted)',
                             }}
                           >
-                            {formatThresholdLabel(threshold.points, coreItem.thresholds)}
+                            <span className="font-tabular font-semibold">{rangeLabel}</span>
+                            <span>оч.</span>
                           </span>
                           <p
                             className="text-xs leading-relaxed"
@@ -345,18 +304,12 @@ export function ArkGridSection({
                 </div>
               )}
 
-              {/* Gameplay Impact */}
+              {/* Влияние на игру */}
               <div className="mt-2.5 border-t border-[var(--border-subtle)] pt-2">
                 <p className="text-xs leading-relaxed text-ink-2">
                   <span className="font-semibold text-ink">Влияние: </span>
                   {coreItem.gameplayImpact}
                 </p>
-                {coreItem.name.note && (
-                  <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed text-ink-muted">
-                    <Info className="mt-[2px] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>{coreItem.name.note}</span>
-                  </p>
-                )}
               </div>
             </motion.div>
           )}
@@ -366,23 +319,23 @@ export function ArkGridSection({
   };
 
   const synergyPanelId = `${idPrefix}-synergy-panel`;
-  const specLabel = formatTerm(SPEC_LABELS[spec]);
+  const specLabel = SPEC_LABELS[spec].ru;
 
   const panelContent = (
-    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5">
-      {/* Header */}
+    <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5">
+      {/* Заголовок */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         {compact ? (
           <h3
             id="ark-grid-heading"
-            className="font-display text-xl font-semibold leading-tight text-ink"
+            className="font-display-anikka text-xl font-semibold leading-tight text-ink"
           >
             Созвездия А.Р.К.
           </h3>
         ) : (
           <h2
             id="ark-grid-heading"
-            className="font-display text-[2rem] font-semibold leading-[1.15] text-ink md:text-[2.5rem]"
+            className="font-display-anikka text-[2rem] font-semibold leading-[1.15] text-ink md:text-[2.5rem]"
           >
             Созвездия А.Р.К.
           </h2>
@@ -395,11 +348,11 @@ export function ArkGridSection({
       </div>
 
       <p className="mt-1 text-xs leading-relaxed text-ink-2">
-        {formatTerm(arkGrid.title)}
+        {arkGrid.title.ru}
         {!compact && ` (${specLabel})`}
       </p>
 
-      {/* Order Cores + Chaos Cores */}
+      {/* Ядра Порядка и Ядра Хаоса */}
       <div
         className={
           compact
@@ -407,13 +360,11 @@ export function ArkGridSection({
             : 'mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2'
         }
       >
-        {/* Order Cores */}
+        {/* Ядра Порядка */}
         <div className="min-w-0">
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <span className="text-sm font-semibold text-ink">Ядра Порядка</span>
-            <span className="text-xs text-ink-muted">
-              {showEnTerms ? 'Order Cores' : 'Солнце, Луна, Звезда'}
-            </span>
+            <span className="text-xs text-ink-muted">Солнце, Луна, Звезда</span>
           </div>
 
           <ul className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
@@ -421,7 +372,7 @@ export function ArkGridSection({
           </ul>
         </div>
 
-        {/* Chaos Cores */}
+        {/* Ядра Хаоса */}
         <div
           className={
             compact
@@ -431,9 +382,7 @@ export function ArkGridSection({
         >
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <span className="text-sm font-semibold text-ink">Ядра Хаоса</span>
-            <span className="text-xs text-ink-muted">
-              {showEnTerms ? 'Chaos Cores' : 'Универсальные BiS'}
-            </span>
+            <span className="text-xs text-ink-muted">Универсальные</span>
           </div>
 
           <ul className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
@@ -442,7 +391,7 @@ export function ArkGridSection({
         </div>
       </div>
 
-      {/* Concise 1-line Astrogems (Руниты) Priority Note */}
+      {/* Краткая памятка по приоритету Рунитов */}
       <div className="mt-3.5 flex items-center gap-2 border-t border-[var(--border-subtle)] pt-3">
         <div className="flex shrink-0 items-center gap-1">
           <ArkIcon
@@ -460,12 +409,16 @@ export function ArkGridSection({
         </div>
         <p className="min-w-0 text-xs leading-snug text-ink-2">
           <span className="font-semibold text-ink">Руниты:</span> сначала Солнце и Луна до{' '}
-          <span className="font-tabular font-semibold text-ink">14P/17P</span>, затем Звезда (пороги{' '}
-          <span className="font-tabular text-ink">10P / 14P / 17P / 18–20P</span>).
+          <span className="font-tabular font-semibold text-ink">14</span> /{' '}
+          <span className="font-tabular font-semibold text-ink">17</span> оч., затем Звезда (пороги{' '}
+          <span className="font-tabular text-ink">10</span> /{' '}
+          <span className="font-tabular text-ink">14</span> /{' '}
+          <span className="font-tabular text-ink">17</span> /{' '}
+          <span className="font-tabular text-ink">18–20</span> оч.).
         </p>
       </div>
 
-      {/* Compact Collapsible Synergy + Pros / Cons */}
+      {/* Сворачиваемый блок синергии, плюсов и минусов */}
       <div className="mt-3 border-t border-[var(--border-subtle)] pt-2">
         <button
           type="button"
@@ -577,7 +530,7 @@ export function ArkGridSection({
     <section
       id="ark-grid"
       aria-labelledby="ark-grid-heading"
-      className="mx-auto max-w-[1360px] px-4 py-[var(--space-xl)] sm:px-6"
+      className="mx-auto max-w-[1360px] px-4 py-[var(--space-lg)] sm:px-6"
     >
       {panelContent}
     </section>

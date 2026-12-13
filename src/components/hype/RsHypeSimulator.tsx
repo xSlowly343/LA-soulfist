@@ -1,18 +1,21 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
-import { useGuide } from '@/context/GuideContext';
-import type { BuildConfig, CoreId, HypeLevel, HypePhaseSpec, SpecProfile } from '@/types/soulfist';
+import type { BuildConfig, CoreId, HypePhaseSpec, SpecProfile } from '@/types/soulfist';
 import {
   RS_333_BULLET_REFUND_SEC,
   RS_EXHAUSTION_BASE_SEC,
   RS_EXHAUSTION_MARTIAL_REDUCTION_PCT,
   RS_FORCE_SKILL_COST_SEC,
-  RS_HYPE3_ATK_SPEED_PCT,
-  RS_HYPE3_CDR_PCT,
-  RS_HYPE3_DMG_BONUS_PCT,
+  RS_HYPE3_ATK_SPEED_T4_PCT,
+  RS_HYPE3_CDR_T4_PCT,
+  RS_HYPE3_DMG_BASE_PCT,
   RS_HYPE3_MAX_SEC,
+  RS_HYPE3_T3_EXTRA_DMG_PCT,
   RS_KI_POOL_MAX,
+  calculateRsHype3Metrics,
   clamp,
+  formatRuDec,
+  formatRuInt,
   simulateRsExhaustion,
   simulateRsHypeBudget,
 } from '@/utils/soulfistMath';
@@ -23,136 +26,92 @@ interface RsHypeSimulatorProps {
   build: BuildConfig;
 }
 
+type RsRealPhase = 0 | 3 | 'exhaustion';
+
 interface PhaseMeta {
-  level: HypeLevel;
+  level: RsRealPhase;
   shortLabel: string;
   ruName: string;
-  enName: string;
   iconKey: string;
-  bypassedInRs?: boolean;
-  defaultDurationLabel: string;
-  dmgBonusLabel: string;
-  atkSpeedLabel: string;
-  cdrLabel: string;
-  kiSummary: string;
   accentVar: string;
+  kiSummary: string;
   tacticalNote: string;
 }
 
-const DEFAULT_RS_PHASES: readonly PhaseMeta[] = [
+const RS_PHASES: readonly PhaseMeta[] = [
   {
     level: 0,
-    shortLabel: 'Обычное',
-    ruName: 'Обычное состояние (0 ступень)',
-    enName: 'Hype 0',
+    shortLabel: 'Обычное состояние',
+    ruName: 'Обычное состояние',
     iconKey: 'class-soulfist',
-    defaultDurationLabel: 'Без лимита',
-    dmgBonusLabel: '0%',
-    atkSpeedLabel: '0%',
-    cdrLabel: '0%',
-    kiSummary: 'Базовый реген ки и разогрев 6 стаков Адреналина',
     accentVar: 'var(--hype-0)',
+    kiSummary:
+      'Пул 1 000 ки. Вне Силы узел «Безграничная сила» режет откат умений вдвое (при −50% урона) для быстрого разгона.',
     tacticalNote:
-      'Прекаст «Мерцающего шага», набор 6 стаков Адреналина и ожидание окна босса под Z.',
-  },
-  {
-    level: 1,
-    shortLabel: '1 ступень',
-    ruName: '1-я ступень Силы',
-    enName: 'Hype 1',
-    iconKey: 'hype-1',
-    bypassedInRs: true,
-    defaultDurationLabel: '40 с (пропуск в RS)',
-    dmgBonusLabel: '+10%',
-    atkSpeedLabel: '+5%',
-    cdrLabel: '10%',
-    kiSummary: 'Реген ки +50%, Усталость 10 с',
-    accentVar: 'var(--hype-1)',
-    tacticalNote:
-      'В «Воплощении Силы» 1-я ступень пропускается: Z сразу активирует 3-ю ступень.',
-  },
-  {
-    level: 2,
-    shortLabel: '2 ступень',
-    ruName: '2-я ступень Силы',
-    enName: 'Hype 2',
-    iconKey: 'hype-2',
-    bypassedInRs: true,
-    defaultDurationLabel: '40 с (пропуск в RS)',
-    dmgBonusLabel: '+25%',
-    atkSpeedLabel: '+10%',
-    cdrLabel: '15%',
-    kiSummary: 'Реген ки +100%, Усталость 20 с',
-    accentVar: 'var(--hype-2)',
-    tacticalNote:
-      'Промежуточная базовая стадия класса, пропускается веткой «Воплощение Силы».',
+      'Наберите 6/6 стаков Адреналина и обновите синергию «Мерцающего шага» (+6% урона) прямо перед входом в 3-ю ступень.',
   },
   {
     level: 3,
-    shortLabel: '3 ступень',
-    ruName: '3-я ступень Силы (Бюджет 200 с)',
-    enName: 'Hype 3 (Robust Spirit)',
+    shortLabel: '3-я ступень Силы',
+    ruName: '3-я ступень Силы',
     iconKey: 'hype-3',
-    defaultDurationLabel: '200 с (динамический бюджет)',
-    dmgBonusLabel: `+${RS_HYPE3_DMG_BONUS_PCT}% (+Мастерство)`,
-    atkSpeedLabel: `+${RS_HYPE3_ATK_SPEED_PCT}%`,
-    cdrLabel: `${RS_HYPE3_CDR_PCT}%`,
-    kiSummary: 'Реген ки +300%; Умение Силы списывает 20 с бюджета',
     accentVar: 'var(--hype-3)',
+    kiSummary:
+      'Регенерация ки +300%. Каждое Умение Силы списывает 20 с из 200-секундного бюджета (8–10 применений за окно).',
     tacticalNote:
-      'Основной расход бюджета идёт по −20 с за Умение Силы (~8–9 кастов); короткие перебежки не срывают цикл.',
+      '1-я и 2-я ступени полностью пропускаются. Короткие перебежки почти не тратят бюджет, а боевые искусства восстанавливают ки.',
   },
   {
     level: 'exhaustion',
     shortLabel: 'Усталость',
-    ruName: 'Усталость (восстановление)',
-    enName: 'Exhaustion',
+    ruName: 'Усталость',
     iconKey: 'end-hype',
-    defaultDurationLabel: `${RS_EXHAUSTION_BASE_SEC} с базово`,
-    dmgBonusLabel: '0%',
-    atkSpeedLabel: '0%',
-    cdrLabel: '0%',
-    kiSummary: `Z закрыта; Обычное умение снимает ${RS_EXHAUSTION_MARTIAL_REDUCTION_PCT}% остатка`,
     accentVar: 'var(--hype-exhaustion)',
+    kiSummary:
+      'Мастерство снижает базу с 50 с до ~10,4 с (при 1 850), а «Безграничная сила» режет откат боевых искусств вдвое.',
     tacticalNote:
-      'Мастерство не снижает Усталость: применяйте Обычные умения (−3.5% за каст) или жмите X перед долгой фазой.',
+      'Каждое боевое искусство снимает −3,5% остатка Усталости: 5–6 применений за половинным откатом сжимают простой до ~8,5 с.',
   },
 ] as const;
 
 function getRsCoreIntro(core: CoreId): string {
   switch (core) {
     case '333':
-      return 'Сборка RS 333 готова: каждое 2-е Умение Силы заливает +500 ки, а попадания «Тройной вспышкой» возвращают +3 с бюджета.';
+      return 'Ядра 333: каждые 2 Умения Силы дают +500 ки и −1,5 с отката «Алой хризантемы», а попадания «Тройной вспышкой» возвращают +3 с бюджета.';
     case '222':
-      return 'Сборка RS 222 готова: чередуйте Умения Силы и Обычные умения для среза КД лучей на −0.5 с и удержания ки.';
+      return 'Ядра 222: каждое боевое искусство в 3-й ступени Силы срезает −0,5 с отката «Кармической бури», «Нити смерти» и «Сметающей волны».';
     case '111':
     default:
-      return 'Сборка RS 111 готова: отдавайте «Абсолютную Силу» (V) в начале окна Хайпа 3 под прок «Предназначения: Уничтожение».';
+      return 'Ядра 111: вход в 3-ю ступень запускает «Предназначение: Уничтожение» (+20% урона и −28% отката «Абсолютной Силы» с Звездой).';
   }
 }
 
 function getRsCoreFeature(core: CoreId): string {
   switch (core) {
     case '333':
-      return 'Каждые 2 Умения Силы дают +500 ки и −1.5 с КД «Алой хризантемы», а попадания «Тройной вспышкой» продлевают бюджет на +3 с.';
+      return 'Попадание «Тройной вспышкой» возвращает +3 с бюджета 3-й ступени и снимает −0,4 с с «Мерцающего шага».';
     case '222':
-      return 'Каждое Обычное умение в Хайпе 3 срезает −0.5 с КД «Кармической бури», «Нити смерти» и «Сметающей волны».';
+      return 'Чередуйте лучи Силы с боевыми искусствами: 4–5 применений срезают −2,0…−2,5 с отката тройки лучей.';
     case '111':
     default:
-      return 'Вход в Z запускает «Предназначение: Уничтожение» (+20% урона и −20% КД «Абсолютной Силы»): сдавайте Бомбу в начале окна.';
+      return 'Сдавайте «Абсолютную Силу» сразу после входа в 3-ю ступень под 6/6 Адреналина и усиление поддержки.';
   }
 }
 
-function findSpecPhase(phases: HypePhaseSpec[], level: HypeLevel): HypePhaseSpec | undefined {
+function findSpecPhase(phases: HypePhaseSpec[], level: RsRealPhase): HypePhaseSpec | undefined {
   return phases.find((p) => p.level === level);
 }
 
 export function RsHypeSimulator({ specProfile, build }: RsHypeSimulatorProps) {
-  const { formatTerm, getSecondaryTerm } = useGuide();
+  const uid = useId();
   const isCore333 = build.core === '333';
   const isCore222 = build.core === '222';
 
-  const [selectedPhase, setSelectedPhase] = useState<HypeLevel>(3);
+  const defaultSpecStat =
+    build.stats.specialization || specProfile.calculatorDefaults.specializationStat || 1850;
+
+  const [selectedPhase, setSelectedPhase] = useState<RsRealPhase>(3);
+  const [specializationStat, setSpecializationStat] = useState<number>(defaultSpecStat);
   const [forceCasts, setForceCasts] = useState(0);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [bulletHits333, setBulletHits333] = useState(0);
@@ -162,13 +121,19 @@ export function RsHypeSimulator({ specProfile, build }: RsHypeSimulatorProps) {
 
   useEffect(() => {
     setSelectedPhase(3);
+    setSpecializationStat(defaultSpecStat);
     setForceCasts(0);
     setElapsedSec(0);
     setBulletHits333(0);
     setKiPool(RS_KI_POOL_MAX);
     setExhaustionMartialCasts(0);
     setLastEvent(getRsCoreIntro(build.core));
-  }, [build.id, build.core]);
+  }, [build.id, build.core, defaultSpecStat]);
+
+  const hypeMetrics = useMemo(
+    () => calculateRsHype3Metrics(specializationStat),
+    [specializationStat],
+  );
 
   const budget = useMemo(
     () =>
@@ -182,12 +147,12 @@ export function RsHypeSimulator({ specProfile, build }: RsHypeSimulatorProps) {
   );
 
   const exhaustion = useMemo(
-    () => simulateRsExhaustion(exhaustionMartialCasts),
-    [exhaustionMartialCasts],
+    () => simulateRsExhaustion(exhaustionMartialCasts, specializationStat),
+    [exhaustionMartialCasts, specializationStat],
   );
 
   const activeMeta = useMemo(
-    () => DEFAULT_RS_PHASES.find((p) => p.level === selectedPhase) ?? DEFAULT_RS_PHASES[3],
+    () => RS_PHASES.find((p) => p.level === selectedPhase) ?? RS_PHASES[1],
     [selectedPhase],
   );
 
@@ -196,23 +161,26 @@ export function RsHypeSimulator({ specProfile, build }: RsHypeSimulatorProps) {
     [specProfile.hypePhases, selectedPhase],
   );
 
-  const handlePhaseChange = (level: HypeLevel) => {
+  const handlePhaseChange = (level: RsRealPhase) => {
     setSelectedPhase(level);
     if (level === 3 && budget.isExhausted) {
       setForceCasts(0);
       setElapsedSec(0);
       setBulletHits333(0);
       setKiPool(RS_KI_POOL_MAX);
-      setLastEvent('Перезапуск 3-й ступени Силы: восстановлен полный бюджет 200.0 с.');
+      setLastEvent('Перезапуск 3-й ступени Силы: восстановлен полный бюджет 200,0 с.');
     } else if (level === 'exhaustion') {
       setLastEvent(
-        `Фаза Усталости: остаток ${exhaustion.effectiveDurationSec.toFixed(1)} с (Обычные умения снимают −3.5%).`,
+        `Усталость при ${formatRuInt(specializationStat)} Мастерства: ${formatRuDec(exhaustion.effectiveDurationSec, 1)} с (боевые искусства снимают −3,5% при половинном откате).`,
+      );
+    } else if (level === 0) {
+      setLastEvent(
+        'Обычное состояние: −50% оставшегося отката умений для разгона 6/6 Адреналина до входа в 3-ю ступень.',
       );
     } else {
-      const target = DEFAULT_RS_PHASES.find((p) => p.level === level);
-      if (target) {
-        setLastEvent(`Выбрана фаза «${target.ruName}».`);
-      }
+      setLastEvent(
+        `Активна 3-я ступень Силы: остаток ${formatRuDec(budget.remainingSec, 1)} с, снижение перезарядки ${formatRuDec(RS_HYPE3_CDR_T4_PCT, 2)}%.`,
+      );
     }
   };
 
@@ -222,7 +190,7 @@ export function RsHypeSimulator({ specProfile, build }: RsHypeSimulatorProps) {
     }
     if (budget.isExhausted) {
       setSelectedPhase('exhaustion');
-      setLastEvent('Бюджет 3-й ступени исчерпан — герой уже перешёл в фазу Усталости.');
+      setLastEvent('Бюджет 3-й ступени исчерпан: персонаж перешёл в Усталость.');
       return;
     }
 
@@ -246,19 +214,19 @@ export function RsHypeSimulator({ specProfile, build }: RsHypeSimulatorProps) {
       setSelectedPhase('exhaustion');
       setExhaustionMartialCasts(0);
       setLastEvent(
-        `Применено ${nextForceCasts}-е Умение Силы (−${RS_FORCE_SKILL_COST_SEC} с): бюджет исчерпан, переход в Усталость (${RS_EXHAUSTION_BASE_SEC}.0 с).`,
+        `Применено ${nextForceCasts}-е Умение Силы (−${RS_FORCE_SKILL_COST_SEC} с): бюджет исчерпан, Усталость ${formatRuDec(exhaustion.specBaseDurationSec, 1)} с.`,
       );
     } else if (isDestinyProc333) {
       setLastEvent(
-        `Умение Силы #${nextForceCasts} (−${RS_FORCE_SKILL_COST_SEC} с) + прок «Упоения мощью» (+500 ки, −1.5 с КД Алой хризантемы). Остаток: ${nextBudget.remainingSec.toFixed(1)} с.`,
+        `Умение Силы №${nextForceCasts} (−${RS_FORCE_SKILL_COST_SEC} с) и активация «Предназначения: Сила» (+500 ки, −1,5 с отката Хризантемы). Остаток: ${formatRuDec(nextBudget.remainingSec, 1)} с.`,
       );
-    } else if (nextKi <= 120) {
+    } else if (nextKi <= 140) {
       setLastEvent(
-        `Умение Силы #${nextForceCasts} (−${RS_FORCE_SKILL_COST_SEC} с). Низкий запас ки (${nextKi} ед.): вставьте Обычное умение.`,
+        `Умение Силы №${nextForceCasts} (−${RS_FORCE_SKILL_COST_SEC} с). Низкий запас ки (${nextKi}): примените боевое искусство.`,
       );
     } else {
       setLastEvent(
-        `Умение Силы #${nextForceCasts} (−${RS_FORCE_SKILL_COST_SEC} с). Остаток Хайпа 3: ${nextBudget.remainingSec.toFixed(1)} с (~${nextBudget.estimatedForceCastsLeft} кастов Силы).`,
+        `Умение Силы №${nextForceCasts} (−${RS_FORCE_SKILL_COST_SEC} с). Остаток бюджета: ${formatRuDec(nextBudget.remainingSec, 1)} с (~${nextBudget.estimatedForceCastsLeft} применений).`,
       );
     }
   };
@@ -266,7 +234,7 @@ export function RsHypeSimulator({ specProfile, build }: RsHypeSimulatorProps) {
   const handleCastTripleFlash333 = () => {
     if (!isCore333) return;
     if (selectedPhase !== 3 || budget.isExhausted) {
-      setLastEvent('Возврат +3 с от «Тройной вспышки» работает только в активной 3-й ступени Силы.');
+      setLastEvent('Возврат +3 с от «Тройной вспышки» работает только в 3-й ступени Силы.');
       return;
     }
     const nextHits = bulletHits333 + 1;
@@ -278,17 +246,17 @@ export function RsHypeSimulator({ specProfile, build }: RsHypeSimulatorProps) {
     });
     setBulletHits333(nextHits);
     setLastEvent(
-      `Попадание «Тройной вспышкой» (Луна 333 17P): +${RS_333_BULLET_REFUND_SEC} с к бюджету Хайпа 3 и −0.4 с КД «Мерцающего шага». Остаток: ${nextBudget.remainingSec.toFixed(1)} с.`,
+      `Попадание «Тройной вспышкой» (Луна 17 оч.): +${RS_333_BULLET_REFUND_SEC} с к бюджету и −0,4 с с «Мерцающего шага». Остаток: ${formatRuDec(nextBudget.remainingSec, 1)} с.`,
     );
   };
 
   const handleCastMartialSkill = () => {
     if (selectedPhase === 'exhaustion') {
-      const nextCount = Math.min(20, exhaustionMartialCasts + 1);
-      const nextEx = simulateRsExhaustion(nextCount);
+      const nextCount = Math.min(12, exhaustionMartialCasts + 1);
+      const nextEx = simulateRsExhaustion(nextCount, specializationStat);
       setExhaustionMartialCasts(nextCount);
       setLastEvent(
-        `Обычное умение в Усталости (#${nextCount}): остаток сокращён на −${RS_EXHAUSTION_MARTIAL_REDUCTION_PCT}% до ${nextEx.effectiveDurationSec.toFixed(1)} с (сэкономлено ${nextEx.totalSavedSec.toFixed(1)} с).`,
+        `Боевое искусство №${nextCount} в Усталости (−3,5% при половинном откате): длительность снижена до ${formatRuDec(nextEx.effectiveDurationSec, 2)} с.`,
       );
       return;
     }
@@ -297,20 +265,20 @@ export function RsHypeSimulator({ specProfile, build }: RsHypeSimulatorProps) {
     setKiPool(nextKi);
     if (selectedPhase === 3 && isCore222) {
       setLastEvent(
-        `Обычное умение в Хайпе 3: ки ${nextKi} ед. и срез КД −0.5 с на «Кармическую бурю», «Нить смерти» и «Сметающую волну» (ядро 222).`,
+        `Боевое искусство: ки ${formatRuInt(nextKi)}, откат тройки лучей срезан на −0,5 с (ядра 222).`,
       );
     } else {
       setLastEvent(
-        `Обычное умение восстановило энергию ки до ${nextKi} / ${RS_KI_POOL_MAX} ед. без расхода бюджета Хайпа 3.`,
+        `Боевое искусство восстановило ки до ${formatRuInt(nextKi)} / ${formatRuInt(RS_KI_POOL_MAX)} без траты бюджета.`,
       );
     }
   };
 
-  const handleManualCancelX = () => {
+  const handleManualCancel = () => {
     setSelectedPhase('exhaustion');
     setExhaustionMartialCasts(0);
     setLastEvent(
-      `Ручная отмена Хайпа клавишей X: запущена Усталость (${RS_EXHAUSTION_BASE_SEC}.0 с), чтобы она прошла во время неуязвимости босса.`,
+      `Ручная отмена 3-й ступени: запущена Усталость ${formatRuDec(exhaustion.specBaseDurationSec, 1)} с — сдавайте перед долгой механикой босса.`,
     );
   };
 
@@ -321,42 +289,56 @@ export function RsHypeSimulator({ specProfile, build }: RsHypeSimulatorProps) {
     setBulletHits333(0);
     setKiPool(RS_KI_POOL_MAX);
     setExhaustionMartialCasts(0);
-    setLastEvent('Симулятор сброшен: 3-я ступень Силы готова (200.0 с, 1000 ед. ки).');
+    setLastEvent('Симулятор сброшен: 3-я ступень Силы готова (200,0 с, 1 000 ки).');
   };
 
   const isExhaustionView = selectedPhase === 'exhaustion';
   const mainGaugeRatio = isExhaustionView
-    ? exhaustion.effectiveDurationSec / RS_EXHAUSTION_BASE_SEC
+    ? exhaustion.effectiveDurationSec / Math.max(1, exhaustion.specBaseDurationSec)
     : selectedPhase === 3
       ? budget.budgetPct / 100
-      : selectedPhase === 0
-        ? 0.08
-        : 0.4;
+      : 0.1;
 
   const kiRatio = kiPool / RS_KI_POOL_MAX;
+  const phaseTitle = dataPhase?.name.ru || activeMeta.ruName;
 
-  const phaseTitle = dataPhase
-    ? formatTerm(dataPhase.name)
-    : formatTerm({ ru: activeMeta.ruName, en: activeMeta.enName });
-  const phaseSecondary = dataPhase
-    ? getSecondaryTerm(dataPhase.name)
-    : getSecondaryTerm({ ru: activeMeta.ruName, en: activeMeta.enName });
+  const dmgDisplay =
+    selectedPhase === 3
+      ? `+${RS_HYPE3_DMG_BASE_PCT}% база (+${RS_HYPE3_T3_EXTRA_DMG_PCT}% Т3)`
+      : selectedPhase === 0
+        ? '−50% (вне Силы)'
+        : '−50% (Усталость)';
+
+  const atkSpeedDisplay =
+    selectedPhase === 3 ? `+${formatRuDec(RS_HYPE3_ATK_SPEED_T4_PCT, 2)}%` : '0%';
+
+  const cdrDisplay =
+    selectedPhase === 3
+      ? `${formatRuDec(RS_HYPE3_CDR_T4_PCT, 2)}%`
+      : '−50% остатка (Т4)';
+
+  const durationDisplay =
+    selectedPhase === 3
+      ? '200 с (~18–22 с боя)'
+      : isExhaustionView
+        ? `${formatRuDec(exhaustion.effectiveDurationSec, 1)} с`
+        : 'До входа в Силу';
 
   return (
     <div className="anikka-panel overflow-hidden">
-      {/* Compact Header & Phase Selector Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-rule)] px-4 py-3 sm:px-5">
-        <div className="flex flex-wrap items-center gap-3">
-          <h3 className="font-display-anikka text-xl font-semibold text-[var(--color-ink)]">
-            Симулятор Хайпа 3 (200 с)
+      {/* Compact Header & 3-State Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--color-rule)] px-4 py-3 sm:px-5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h3 className="font-display-anikka text-lg font-semibold text-[var(--color-ink)] sm:text-xl">
+            Ступень Силы и Усталость
           </h3>
 
           <div
             role="tablist"
-            aria-label="Фазы Ступеней Силы Ки-мастера"
+            aria-label="Состояния Воплощения Силы"
             className="flex flex-wrap gap-1.5"
           >
-            {DEFAULT_RS_PHASES.map((phase) => {
+            {RS_PHASES.map((phase) => {
               const isActive = selectedPhase === phase.level;
               return (
                 <button
@@ -371,7 +353,7 @@ export function RsHypeSimulator({ specProfile, build }: RsHypeSimulatorProps) {
                       : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--border-strong)] hover:text-[var(--color-ink)]'
                   }`}
                 >
-                  <GameIcon iconKey={phase.iconKey} label={phase.shortLabel} size={22} />
+                  <GameIcon iconKey={phase.iconKey} label={phase.shortLabel} size={20} />
                   <span>{phase.shortLabel}</span>
                 </button>
               );
@@ -382,65 +364,48 @@ export function RsHypeSimulator({ specProfile, build }: RsHypeSimulatorProps) {
         <button
           type="button"
           onClick={handleReset}
-          className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-3 text-sm leading-7 font-medium whitespace-nowrap text-[var(--color-ink-2)] transition-colors duration-200 hover:border-[var(--accent-border)] hover:text-[var(--color-ink)] active:translate-y-px"
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-3 text-xs leading-7 font-medium whitespace-nowrap text-[var(--color-ink-2)] transition-colors duration-200 hover:border-[var(--accent-border)] hover:text-[var(--color-ink)] active:translate-y-px sm:text-sm"
         >
-          <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>Сбросить</span>
         </button>
       </div>
 
-      {/* Main Live Budget + Ki Pool Split */}
-      <div className="grid gap-5 p-4 sm:p-5 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-7">
-          {/* Active Phase Identity Row */}
-          <div className="flex items-center gap-3">
-            <GameIcon iconKey={activeMeta.iconKey} label={phaseTitle} size={42} />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-display-anikka text-lg font-semibold text-[var(--color-ink)] sm:text-xl">
-                  {phaseTitle}
-                </span>
-                {activeMeta.bypassedInRs && (
-                  <span className="rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-2 py-0.5 text-xs font-medium text-[var(--color-muted)]">
-                    Пропускается в RS
-                  </span>
-                )}
-              </div>
-              {phaseSecondary && (
-                <p className="text-xs text-[var(--color-muted)]">{phaseSecondary}</p>
-              )}
-            </div>
-          </div>
-
-          {/* Primary Gauge: Hype 3 200s Budget OR Exhaustion Timer */}
-          <div className="border-y border-[var(--border-subtle)] py-3.5">
+      {/* Main Two-Column Flat Split */}
+      <div className="grid gap-4 p-4 sm:p-5 lg:grid-cols-12">
+        <div className="space-y-3.5 lg:col-span-7">
+          {/* Active Phase Gauge */}
+          <div>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-sm font-medium text-[var(--color-ink-2)]">
-                {isExhaustionView
-                  ? 'Оставшаяся длительность Усталости'
-                  : selectedPhase === 3
-                    ? 'Динамический бюджет 3-й ступени Силы'
-                    : 'Шкала выбранной фазы'}
-              </span>
+              <div className="flex items-center gap-2">
+                <GameIcon iconKey={activeMeta.iconKey} label={phaseTitle} size={28} />
+                <span className="text-sm font-semibold text-[var(--color-ink)]">
+                  {isExhaustionView
+                    ? 'Таймер Усталости (с Мастерством)'
+                    : selectedPhase === 3
+                      ? 'Динамический бюджет 3-й ступени'
+                      : 'Обычное состояние (вне Силы)'}
+                </span>
+              </div>
               <span className="font-tabular text-base font-semibold text-[var(--color-ink)] sm:text-lg">
                 {isExhaustionView
-                  ? `${exhaustion.effectiveDurationSec.toFixed(1)} с / ${RS_EXHAUSTION_BASE_SEC}.0 с`
+                  ? `${formatRuDec(exhaustion.effectiveDurationSec, 2)} с / ${formatRuDec(exhaustion.specBaseDurationSec, 1)} с`
                   : selectedPhase === 3
-                    ? `${budget.remainingSec.toFixed(1)} с / ${RS_HYPE3_MAX_SEC}.0 с`
-                    : dataPhase?.durationLabel ?? activeMeta.defaultDurationLabel}
+                    ? `${formatRuDec(budget.remainingSec, 1)} с / ${RS_HYPE3_MAX_SEC},0 с`
+                    : 'Готовность 100%'}
               </span>
             </div>
 
             <div
-              className="relative mt-2.5 h-3 w-full overflow-hidden rounded-[var(--radius-xs)] border border-[var(--color-rule)] bg-[var(--color-paper)]"
+              className="relative mt-2 h-2.5 w-full overflow-hidden rounded-[var(--radius-xs)] border border-[var(--color-rule)] bg-[var(--color-paper)]"
               role="progressbar"
               aria-label={
-                isExhaustionView
-                  ? 'Остаток таймера Усталости'
-                  : 'Остаток бюджета 3-й ступени Силы'
+                isExhaustionView ? 'Остаток Усталости' : 'Остаток бюджета 3-й ступени Силы'
               }
               aria-valuemin={0}
-              aria-valuemax={isExhaustionView ? RS_EXHAUSTION_BASE_SEC : RS_HYPE3_MAX_SEC}
+              aria-valuemax={
+                isExhaustionView ? Math.round(exhaustion.specBaseDurationSec) : RS_HYPE3_MAX_SEC
+              }
               aria-valuenow={
                 isExhaustionView
                   ? Math.round(exhaustion.effectiveDurationSec)
@@ -456,20 +421,21 @@ export function RsHypeSimulator({ specProfile, build }: RsHypeSimulatorProps) {
               />
             </div>
 
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-[var(--color-ink-2)] sm:text-sm">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-[var(--color-ink-2)]">
               {isExhaustionView ? (
                 <>
                   <span>
-                    Обычных умений:{' '}
+                    База {RS_EXHAUSTION_BASE_SEC} с с Мастерством {formatRuInt(specializationStat)}:{' '}
                     <strong className="font-tabular text-[var(--color-ink)]">
-                      {exhaustion.martialCasts}
+                      {formatRuDec(exhaustion.specBaseDurationSec, 2)} с
                     </strong>
                   </span>
                   <span>
-                    Сэкономлено:{' '}
-                    <strong className="font-tabular text-[var(--status-success)]">
-                      −{exhaustion.totalSavedSec.toFixed(1)} с
-                    </strong>
+                    Боевых искусств (−{formatRuDec(RS_EXHAUSTION_MARTIAL_REDUCTION_PCT, 1)}%):{' '}
+                    <strong className="font-tabular text-[var(--color-ink)]">
+                      {exhaustion.martialCasts}
+                    </strong>{' '}
+                    (−{formatRuDec(exhaustion.martialSavedSec, 2)} с)
                   </span>
                 </>
               ) : (
@@ -479,14 +445,14 @@ export function RsHypeSimulator({ specProfile, build }: RsHypeSimulatorProps) {
                     <strong className="font-tabular text-[var(--color-ink)]">{forceCasts}</strong>
                   </span>
                   <span>
-                    Запас кастов:{' '}
+                    Запас применений:{' '}
                     <strong className="font-tabular text-[var(--color-seal)]">
                       ~{budget.estimatedForceCastsLeft}
                     </strong>
                   </span>
                   {isCore333 && (
                     <span>
-                      Тройная вспышка:{' '}
+                      Возврат «Тройной вспышки»:{' '}
                       <strong className="font-tabular text-[var(--status-success)]">
                         +{budget.totalBulletRefundSec} с
                       </strong>
@@ -495,21 +461,47 @@ export function RsHypeSimulator({ specProfile, build }: RsHypeSimulatorProps) {
                 </>
               )}
             </div>
+          </div>
 
-            {/* Secondary Ki Energy Pool Gauge */}
-            <div className="mt-3 border-t border-[var(--border-subtle)] pt-3">
-              <div className="flex items-baseline justify-between gap-2 text-xs sm:text-sm">
-                <span className="text-[var(--color-ink-2)]">Энергия ки (пул 1000)</span>
+          {/* Exhaustion Specialization Slider OR Compact Ki Bar */}
+          {isExhaustionView ? (
+            <div className="border-t border-[var(--border-subtle)] pt-3">
+              <div className="flex items-baseline justify-between gap-2 text-xs">
+                <label
+                  htmlFor={`${uid}-spec-ex`}
+                  className="font-medium text-[var(--color-ink-2)]"
+                >
+                  Мастерство (снижает базу 50 с на 0,0429% за ед.)
+                </label>
+                <span className="font-tabular font-semibold text-[var(--color-ink)]">
+                  {formatRuInt(specializationStat)}
+                </span>
+              </div>
+              <input
+                id={`${uid}-spec-ex`}
+                type="range"
+                min={0}
+                max={2000}
+                step={10}
+                value={specializationStat}
+                onChange={(e) => setSpecializationStat(Number(e.target.value))}
+                className="mt-1 h-9 w-full cursor-pointer accent-[var(--color-accent)]"
+              />
+            </div>
+          ) : (
+            <div className="border-t border-[var(--border-subtle)] pt-3">
+              <div className="flex items-baseline justify-between gap-2 text-xs">
+                <span className="text-[var(--color-ink-2)]">Энергия ки (пул 1 000)</span>
                 <span
                   className="font-tabular font-semibold"
                   style={{
                     color: kiPool <= 180 ? 'var(--status-warning)' : 'var(--color-ink)',
                   }}
                 >
-                  {kiPool} / {RS_KI_POOL_MAX}
+                  {formatRuInt(kiPool)} / {formatRuInt(RS_KI_POOL_MAX)}
                 </span>
               </div>
-              <div className="relative mt-1.5 h-2 w-full overflow-hidden rounded-[var(--radius-xs)] bg-[var(--color-paper)]">
+              <div className="relative mt-1.5 h-1.5 w-full overflow-hidden rounded-[var(--radius-xs)] bg-[var(--color-paper)]">
                 <div
                   className="h-full w-full origin-left transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]"
                   style={{
@@ -520,16 +512,22 @@ export function RsHypeSimulator({ specProfile, build }: RsHypeSimulatorProps) {
                 />
               </div>
             </div>
-          </div>
+          )}
 
-          {/* Interactive Simulation Controls (each with authentic local skill icon) */}
-          <div className="flex flex-wrap gap-2">
+          {/* Action Buttons (balanced 2x2 grid for 4 buttons in 333, compact single row for 3 buttons) */}
+          <div
+            className={
+              isCore333
+                ? 'grid grid-cols-1 gap-2 sm:grid-cols-2'
+                : 'flex flex-wrap gap-2'
+            }
+          >
             <button
               type="button"
               onClick={handleCastForceSkill}
-              className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--accent-border-strong)] bg-[var(--color-accent)] px-3.5 text-sm leading-7 font-semibold whitespace-nowrap text-[var(--color-accent-ink)] transition-opacity duration-200 hover:opacity-90 active:translate-y-px"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-[var(--accent-border-strong)] bg-[var(--color-accent)] px-3 text-xs leading-7 font-semibold whitespace-nowrap text-[var(--color-accent-ink)] transition-opacity duration-200 hover:opacity-90 active:translate-y-px sm:text-sm"
             >
-              <GameIcon iconKey="energy-blast" label="Сметающая волна" size={22} />
+              <GameIcon iconKey="energy-blast" label="Умение Силы" size={20} />
               <span>Умение Силы (−20 с)</span>
             </button>
 
@@ -537,9 +535,9 @@ export function RsHypeSimulator({ specProfile, build }: RsHypeSimulatorProps) {
               <button
                 type="button"
                 onClick={handleCastTripleFlash333}
-                className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--accent-border)] bg-[var(--accent-muted)] px-3.5 text-sm leading-7 font-medium whitespace-nowrap text-[var(--color-ink)] transition-colors duration-200 hover:bg-[var(--color-paper-3)] active:translate-y-px"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-[var(--accent-border)] bg-[var(--accent-muted)] px-3 text-xs leading-7 font-medium whitespace-nowrap text-[var(--color-ink)] transition-colors duration-200 hover:bg-[var(--color-paper-3)] active:translate-y-px sm:text-sm"
               >
-                <GameIcon iconKey="energy-bullet" label="Тройная вспышка" size={22} />
+                <GameIcon iconKey="energy-bullet" label="Тройная вспышка" size={20} />
                 <span>Тройная вспышка (+3 с)</span>
               </button>
             )}
@@ -547,81 +545,85 @@ export function RsHypeSimulator({ specProfile, build }: RsHypeSimulatorProps) {
             <button
               type="button"
               onClick={handleCastMartialSkill}
-              className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper-3)] px-3.5 text-sm leading-7 font-medium whitespace-nowrap text-[var(--color-ink)] transition-colors duration-200 hover:border-[var(--accent-border)] active:translate-y-px"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper-3)] px-3 text-xs leading-7 font-medium whitespace-nowrap text-[var(--color-ink)] transition-colors duration-200 hover:border-[var(--accent-border)] active:translate-y-px sm:text-sm"
             >
-              <GameIcon iconKey="flash-step" label="Мерцающий шаг" size={22} />
-              <span>{isExhaustionView ? 'Обычное (−3.5%)' : 'Обычное (+Ки)'}</span>
+              <GameIcon iconKey="flash-step" label="Боевое искусство" size={20} />
+              <span>
+                {isExhaustionView ? 'Боевое искусство (−3,5%)' : 'Боевое искусство (+Ки)'}
+              </span>
             </button>
 
             <button
               type="button"
-              onClick={handleManualCancelX}
-              className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-3.5 text-sm leading-7 font-medium whitespace-nowrap text-[var(--color-ink-2)] transition-colors duration-200 hover:border-[var(--hype-exhaustion)] hover:text-[var(--color-ink)] active:translate-y-px"
+              onClick={handleManualCancel}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-3 text-xs leading-7 font-medium whitespace-nowrap text-[var(--color-ink-2)] transition-colors duration-200 hover:border-[var(--hype-exhaustion)] hover:text-[var(--color-ink)] active:translate-y-px sm:text-sm"
             >
-              <GameIcon iconKey="end-hype" label="Усталость" size={22} />
-              <span>Усталость (X)</span>
+              <GameIcon iconKey="end-hype" label="Отмена Силы" size={20} />
+              <span>Отмена Силы</span>
             </button>
           </div>
 
-          {/* Live Event Readout */}
+          {/* Live Readout */}
           <div
             role="status"
             aria-live="polite"
-            className="border-l-2 border-[var(--color-accent)] bg-[var(--color-paper)] py-2 pr-3.5 pl-3 text-sm text-[var(--color-ink-2)]"
+            className="border-l-2 border-[var(--color-accent)] bg-[var(--color-paper)] py-2 pr-3 pl-3 text-xs leading-relaxed text-[var(--color-ink-2)] sm:text-sm"
           >
             {lastEvent}
           </div>
         </div>
 
-        {/* Right Column: Phase Stat Matrix & Core Feature */}
-        <div className="flex flex-col justify-between gap-3.5 border-t border-[var(--color-rule)] pt-4 lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5">
+        {/* Right Column: Compact Tabular Summary */}
+        <div className="flex flex-col justify-between gap-3 border-t border-[var(--color-rule)] pt-4 lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5">
           <div>
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 border-b border-[var(--border-subtle)] pb-3.5">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 border-b border-[var(--border-subtle)] pb-3">
               <div>
                 <dt className="text-xs text-[var(--color-muted)]">Бонус урона</dt>
-                <dd className="tabular-nums mt-0.5 text-base font-semibold text-[var(--color-ink)]">
-                  {dataPhase?.attackPowerBonusPct !== undefined
-                    ? `+${dataPhase.attackPowerBonusPct}%`
-                    : activeMeta.dmgBonusLabel}
+                <dd className="tabular-nums mt-0.5 text-sm font-semibold text-[var(--color-ink)] sm:text-base">
+                  {dmgDisplay}
                 </dd>
               </div>
               <div>
                 <dt className="text-xs text-[var(--color-muted)]">Скорость атаки</dt>
-                <dd className="font-tabular mt-0.5 text-base font-semibold text-[var(--color-ink)]">
-                  {dataPhase?.attackSpeedBonusPct !== undefined
-                    ? `+${dataPhase.attackSpeedBonusPct}%`
-                    : activeMeta.atkSpeedLabel}
+                <dd className="font-tabular mt-0.5 text-sm font-semibold text-[var(--color-ink)] sm:text-base">
+                  {atkSpeedDisplay}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-[var(--color-muted)]">Снижение КД</dt>
-                <dd className="font-tabular mt-0.5 text-base font-semibold text-[var(--color-ink)]">
-                  {dataPhase?.cdrBonusPct !== undefined
-                    ? `${dataPhase.cdrBonusPct}%`
-                    : activeMeta.cdrLabel}
+                <dt className="text-xs text-[var(--color-muted)]">Снижение отката</dt>
+                <dd className="tabular-nums mt-0.5 text-sm font-semibold text-[var(--color-ink)] sm:text-base">
+                  {cdrDisplay}
                 </dd>
               </div>
               <div>
                 <dt className="text-xs text-[var(--color-muted)]">Длительность</dt>
-                <dd className="tabular-nums mt-0.5 text-sm font-semibold text-[var(--color-ink)]">
-                  {dataPhase?.durationLabel ?? activeMeta.defaultDurationLabel}
+                <dd className="tabular-nums mt-0.5 text-sm font-semibold text-[var(--color-ink)] sm:text-base">
+                  {durationDisplay}
                 </dd>
               </div>
             </dl>
 
-            <div className="mt-3 space-y-2 text-sm leading-relaxed text-[var(--color-ink-2)]">
+            <div className="mt-3 space-y-1.5 text-xs leading-relaxed text-[var(--color-ink-2)] sm:text-sm">
               <p>
-                <strong className="font-semibold text-[var(--color-ink)]">Ки: </strong>
-                {dataPhase?.kiPoolBehavior ?? activeMeta.kiSummary}
+                <strong className="font-semibold text-[var(--color-ink)]">Механика: </strong>
+                {activeMeta.kiSummary}
               </p>
               <p>
                 <strong className="font-semibold text-[var(--color-ink)]">Тактика: </strong>
-                {dataPhase?.tacticalUsage ?? activeMeta.tacticalNote}
+                {activeMeta.tacticalNote}
               </p>
+              {selectedPhase === 3 && (
+                <p className="tabular-nums text-xs text-[var(--color-muted)]">
+                  Т4 «Безграничная сила» усиливает эффекты на +{hypeMetrics.t4AmpPct}%, а
+                  Мастерство {formatRuInt(specializationStat)} добавляет +
+                  {formatRuDec(hypeMetrics.specAmpPct, 1)}% усиления (база Усталости{' '}
+                  {formatRuDec(exhaustion.specBaseDurationSec, 1)} с).
+                </p>
+              )}
             </div>
           </div>
 
-          <div className="border-t border-[var(--border-subtle)] pt-3 text-sm text-[var(--color-ink-2)]">
+          <div className="border-t border-[var(--border-subtle)] pt-2.5 text-xs leading-relaxed text-[var(--color-ink-2)] sm:text-sm">
             <strong className="font-semibold text-[var(--color-seal)]">
               Ядра {build.core}:{' '}
             </strong>

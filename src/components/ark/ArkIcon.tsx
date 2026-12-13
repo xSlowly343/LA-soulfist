@@ -129,8 +129,8 @@ function renderGeometricEmblem(variant: ArkIconVariant, strokeColor: string) {
 }
 
 /**
- * Renders an authentic local Lost Ark Ark Passive / Ark Grid icon resolved from
- * `public/icons/manifest.json` with a zero-broken-image geometric Dark Anikka SVG fallback.
+ * Отрисовывает локальную иконку Системы или Созвездий А.Р.К. из `public/icons/manifest.json`
+ * с геометрическим векторным резервом в стиле тёмного Аньшу.
  */
 export function ArkIcon({
   iconKey,

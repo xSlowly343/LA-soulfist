@@ -19,15 +19,13 @@ export type GuideSectionId =
   | 'raid-tips';
 
 export interface LocalizedName {
-  /** Official Lost Ark RU localization (primary display label) */
+  /** Официальная русская локализация (основное отображаемое название) */
   ru: string;
-  /** Official Lost Ark EN / Global localization (tooltips & RU↔EN toggle) */
-  en: string;
-  /** RU community shorthand/slang (e.g. "Хайп", "Ульта", "Генкидама", "РС", "ЕО") */
+  /** Опциональное поле совместимости (в чисто русской версии не используется) */
+  en?: string;
+  /** Русское сокращение или обиходное название */
   slang?: string;
-  /** Optional Korean original term for newly released Ark Grid cores */
-  kr?: string;
-  /** Optional localization note when RU client string differs from community shorthand */
+  /** Опциональное примечание на русском языке */
   note?: string;
 }
 
@@ -142,6 +140,12 @@ export interface SkillEntry {
   /** Which T4 gem types apply to this skill in this build */
   gems: GemType[];
   baseCooldownSec?: number;
+  /** Плоское изменение КД от трипода в секундах (например, -6 на Алой хризантеме, +5 на Пламенном танце) */
+  tripodCdDeltaSec?: number;
+  /** Применяется ли к умению Самоцвет предвечного огня */
+  usesCdGem?: boolean;
+  /** Роль умения для точной формулы отката */
+  skillRole?: 'force' | 'martial' | 'tskill' | 'awakening' | 'hyper';
   /** Ki energy spent (positive) or restored (negative) */
   kiCost?: number;
   stagger?: StaggerLevel;
@@ -170,7 +174,11 @@ export interface EngravingEntry {
   name: LocalizedName;
   iconKey: string;
   priority: 'mandatory' | 'core' | 'flex';
-  /** T4 Relic/Ancient book or stone scaling detail */
+  /** Точный бонус Т4 Реликт 4/4 (20/20 книг, без фетранита) */
+  relicBonus: string;
+  /** Штраф или условие срабатывания гравировки */
+  relicPenalty?: string;
+  /** Уровень отображения (строго «Реликт») */
   levelNote?: string;
   critBonusPct?: number;
   summary: string;
@@ -242,10 +250,8 @@ export interface ArkGridCore {
   thresholds?: ArkGridThreshold[];
   summary: string;
   gameplayImpact: string;
-  /** Explicit provenance marker if RU official client name is community-translated */
+  /** Маркер актуальности русской локализации ядра */
   localizationStatus?: 'verified-ru' | 'community-ru';
-  /** Optional Korean original label for direct reference */
-  krLabel?: string;
 }
 
 export interface ArkGridBuild {
@@ -264,7 +270,7 @@ export interface ArkGridBuild {
   cons: string[];
 }
 
-export type HypeLevel = 0 | 1 | 2 | 3 | 'exhaustion';
+export type HypeLevel = 0 | 3 | 'exhaustion';
 
 export interface HypePhaseSpec {
   level: HypeLevel;
@@ -305,8 +311,16 @@ export interface RotationStep {
   cancelHint?: string;
   /** Optional Hype budget delta in seconds (negative for Force casts, positive for RS 333 Energy Bullet) */
   hypeTimeDeltaSec?: number;
+  /** Остаток динамического бюджета 3-й ступени Силы в секундах (200..0) */
+  hypeBudgetSec?: number;
   /** Optional Shen star stage for Supreme Art steps (0 to 3) */
   shenStars?: 0 | 1 | 2 | 3;
+  /** Текущее значение шкалы энергии шэнь (0..30 000) */
+  shenValue?: number;
+  /** Точное количество стаков Адреналина на шаге (0..6) */
+  adrenalineStacks: number;
+  /** Состояние эффекта «Предназначение» / Ядер Порядка на шаге (чистый русский) */
+  destinyState: string;
   note: string;
 }
 
@@ -414,6 +428,14 @@ export interface TrackedSkillCooldown {
   baseCooldownSec: number;
   defaultCdGemLevel: number;
   usesQuickRecharge?: boolean;
+  /** Плоское изменение КД от трипода в секундах (например, -6 на Алой хризантеме, +5 на Пламенном танце) */
+  tripodCdDeltaSec?: number;
+  /** Применяется ли Самоцвет предвечного огня (false для Мерцающего шага, Архиумений и Пробуждений) */
+  usesCdGem?: boolean;
+  /** Роль умения для точного расчёта отката Т4 */
+  skillRole?: 'force' | 'martial' | 'tskill' | 'awakening' | 'hyper';
+  /** Точный прирост энергии шэнь (шкала 30 000, с «Первозданной энергией» 5/5) */
+  shenGain?: number;
   note?: string;
 }
 
@@ -422,14 +444,14 @@ export interface CalculatorDefaults {
   critStat: number;
   specializationStat: number;
   swiftnessStat: number;
-  /** Lost Ark Crit stat -> Crit Rate % coefficient (~0.0358038% per point) */
+  /** Lost Ark Crit stat -> Crit Rate % coefficient (~0.03578% per point) */
   critStatToPctFactor: number;
-  /** Lost Ark Swiftness -> Cooldown Reduction % coefficient (~0.02147% per point) */
+  /** Lost Ark Swiftness -> Cooldown Reduction % coefficient (~0.021473% per point) */
   swiftnessToCdrFactor: number;
   /** Lost Ark Swiftness -> Attack/Move Speed % coefficient (~0.01717% per point) */
   swiftnessToSpeedFactor: number;
-  /** Native Hype CDR % per Hype level */
-  hypeCdrByLevel: Record<1 | 2 | 3, number>;
+  /** Снижение КД 3-й ступени Силы % (33,25% с узлом Т4 «Безграничная сила» 3/3) */
+  hypeCdrByLevel: { 3: number };
   /** Hype duration in seconds (at Hype 3 for RS or full window for EO) */
   hypeDurationSec: number;
   /** Base Hype recovery duration in seconds before Specialization / Swiftness scaling */

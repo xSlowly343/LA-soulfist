@@ -1,7 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronDown, Crown, Info } from 'lucide-react';
-import { useGuide } from '@/context/GuideContext';
+import { ChevronDown, Crown } from 'lucide-react';
 import type {
   ArkPassiveCategory,
   ArkPassiveNode,
@@ -17,28 +16,24 @@ export interface ArkPassiveSectionProps {
 
 interface BranchMeta {
   id: ArkPassiveCategory;
-  labelRu: string;
-  labelEn: string;
+  label: string;
   accentVar: string;
 }
 
 const BRANCH_ORDER: readonly BranchMeta[] = [
   {
     id: 'evolution',
-    labelRu: 'Экспансия',
-    labelEn: 'Evolution',
+    label: 'Экспансия',
     accentVar: 'var(--ark-evolution)',
   },
   {
     id: 'enlightenment',
-    labelRu: 'Становление',
-    labelEn: 'Enlightenment',
+    label: 'Становление',
     accentVar: 'var(--ark-enlightenment)',
   },
   {
     id: 'leap',
-    labelRu: 'Прогресс',
-    labelEn: 'Leap',
+    label: 'Прогресс',
     accentVar: 'var(--ark-leap)',
   },
 ] as const;
@@ -61,16 +56,15 @@ export function ArkPassiveSection({
   buildTitle,
   compact = true,
 }: ArkPassiveSectionProps) {
-  const { showEnTerms, getSecondaryTerm } = useGuide();
   const [expandedNodeKey, setExpandedNodeKey] = useState<string | null>(null);
   const idPrefix = useId();
 
-  // Reset inline expanded row when switching builds
+  // Сброс раскрытого узла при смене сборки
   useEffect(() => {
     setExpandedNodeKey(null);
   }, [arkPassive, buildTitle]);
 
-  // Collapse active inline detail strip on Escape
+  // Закрытие раскрытой строки по Escape
   useEffect(() => {
     if (!expandedNodeKey) return;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -92,11 +86,6 @@ export function ArkPassiveSection({
     const nodeKey = getNodeKey(branch.id, node.id);
     const isExpanded = expandedNodeKey === nodeKey;
     const detailId = `${idPrefix}-${branch.id}-${node.id}-detail`;
-    const secondary = getSecondaryTerm(node.name);
-    const hasEnInline =
-      showEnTerms &&
-      Boolean(node.name.en) &&
-      node.name.en.toLowerCase() !== node.name.ru.toLowerCase();
 
     return (
       <li key={node.id} className="min-w-0">
@@ -127,11 +116,6 @@ export function ArkPassiveSection({
 
           <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
             {node.name.ru}
-            {hasEnInline && (
-              <span className="ml-1.5 text-xs font-normal text-ink-muted">
-                ({node.name.en})
-              </span>
-            )}
           </span>
 
           <span className="flex shrink-0 items-center gap-1.5">
@@ -170,7 +154,7 @@ export function ArkPassiveSection({
                 )}
                 {node.critBonusPct !== undefined && node.critBonusPct > 0 && (
                   <span className="text-ink-2">
-                    Крит{' '}
+                    Шанс крита{' '}
                     <span className="font-tabular font-semibold text-ink">
                       +{node.critBonusPct}%
                     </span>
@@ -178,15 +162,10 @@ export function ArkPassiveSection({
                 )}
                 {node.cdrBonusPct !== undefined && node.cdrBonusPct > 0 && (
                   <span className="text-ink-2">
-                    КД{' '}
+                    Откат{' '}
                     <span className="font-tabular font-semibold text-ink">
-                      -{node.cdrBonusPct}%
+                      −{node.cdrBonusPct}%
                     </span>
-                  </span>
-                )}
-                {(secondary || node.name.kr) && (
-                  <span>
-                    {[secondary, node.name.kr].filter(Boolean).join(' / ')}
                   </span>
                 )}
               </div>
@@ -194,13 +173,6 @@ export function ArkPassiveSection({
               <p className="mt-1.5 text-[13px] leading-relaxed text-ink-2">
                 {node.effect}
               </p>
-
-              {node.name.note && (
-                <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed text-ink-muted">
-                  <Info className="mt-[2px] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{node.name.note}</span>
-                </p>
-              )}
             </motion.div>
           )}
         </AnimatePresence>
@@ -209,28 +181,26 @@ export function ArkPassiveSection({
   };
 
   const panelContent = (
-    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5">
-      {/* Header */}
+    <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5">
+      {/* Заголовок */}
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         {compact ? (
           <h3
             id="ark-passive-heading"
-            className="font-display text-xl font-semibold leading-tight text-ink"
+            className="font-display-anikka text-xl font-semibold leading-tight text-ink"
           >
             Система А.Р.К.
           </h3>
         ) : (
           <h2
             id="ark-passive-heading"
-            className="font-display text-[2rem] font-semibold leading-[1.15] text-ink md:text-[2.5rem]"
+            className="font-display-anikka text-[2rem] font-semibold leading-[1.15] text-ink md:text-[2.5rem]"
           >
             Система А.Р.К.
           </h2>
         )}
 
-        <span className="text-xs text-ink-muted">
-          {showEnTerms ? 'Ark Passive' : 'Нажмите на узел для деталей'}
-        </span>
+        <span className="text-xs text-ink-muted">Нажмите на узел</span>
       </div>
 
       {!compact && (
@@ -239,7 +209,7 @@ export function ArkPassiveSection({
         </p>
       )}
 
-      {/* Top 3 Equal KPI Boxes */}
+      {/* Три равных счётчика очков (Экспансия 140 / Становление 101 / Прогресс 70) */}
       <div className="mt-3.5 grid grid-cols-3 divide-x divide-[var(--border-subtle)] overflow-hidden rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-paper">
         {BRANCH_ORDER.map((branch) => {
           const pts = arkPassive[branch.id].totalPoints;
@@ -250,7 +220,7 @@ export function ArkPassiveSection({
                 style={{ backgroundColor: branch.accentVar }}
                 aria-hidden="true"
               />
-              <div className="truncate text-xs text-ink-2">{branch.labelRu}</div>
+              <div className="truncate text-xs text-ink-2">{branch.label}</div>
               <div className="font-tabular mt-0.5 text-base font-semibold leading-tight text-ink">
                 {pts}
               </div>
@@ -259,7 +229,7 @@ export function ArkPassiveSection({
         })}
       </div>
 
-      {/* All 3 Branches Stacked (or 3-column when standalone on large screens) */}
+      {/* Три ветки системы А.Р.К. */}
       <div
         className={
           compact
@@ -279,12 +249,7 @@ export function ArkPassiveSection({
                     aria-hidden="true"
                   />
                   <span className="truncate text-sm font-semibold text-ink">
-                    {branch.labelRu}
-                    {showEnTerms && (
-                      <span className="ml-1.5 text-xs font-normal text-ink-muted">
-                        {branch.labelEn}
-                      </span>
-                    )}
+                    {branch.label}
                   </span>
                 </div>
                 <span className="shrink-0 whitespace-nowrap text-xs text-ink-muted">
@@ -328,7 +293,7 @@ export function ArkPassiveSection({
     <section
       id="ark-passive"
       aria-labelledby="ark-passive-heading"
-      className="mx-auto max-w-[1360px] px-4 py-[var(--space-xl)] sm:px-6"
+      className="mx-auto max-w-[1360px] px-4 py-[var(--space-lg)] sm:px-6"
     >
       {panelContent}
     </section>

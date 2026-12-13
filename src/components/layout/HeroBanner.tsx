@@ -35,7 +35,7 @@ export function HeroBanner({
   eoProfile,
   build,
 }: HeroBannerProps) {
-  const { spec, core, showEnTerms, iconManifest, setSpec, setCore, formatTerm } = useGuide();
+  const { spec, core, iconManifest, setSpec, setCore } = useGuide();
 
   const heroArtUrl = getArtAssetUrl('hero', iconManifest);
   const stanceRsUrl = getArtAssetUrl('stanceRs', iconManifest);
@@ -58,7 +58,7 @@ export function HeroBanner({
       profile: rsProfile,
       artUrl: stanceRsUrl,
       shortCode: 'RS',
-      subtitle: showEnTerms ? 'Robust Spirit, 3-я ступень Силы' : '3-я ступень Силы, бурст',
+      subtitle: '3-я ступень Силы, взрывной урон',
       swatchVar: 'var(--spec-rs-primary)',
     },
     {
@@ -66,7 +66,7 @@ export function HeroBanner({
       profile: eoProfile,
       artUrl: stanceEoUrl,
       shortCode: 'SA',
-      subtitle: showEnTerms ? 'Supreme Art, ex-Медитация (EO)' : 'Энергия шэнь, ex-Медитация',
+      subtitle: 'Энергия шэнь, бывшая «Медитация»',
       swatchVar: 'var(--spec-eo-primary)',
     },
   ];
@@ -150,7 +150,7 @@ export function HeroBanner({
       <div className="relative mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:py-6">
         {/* Row 1: Title + concise subtitle + active build 1-line tagline */}
         <div className="flex flex-col gap-1.5 md:flex-row md:items-baseline md:justify-between md:gap-6">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1
               id="hero-title"
               className="font-display-anikka text-3xl font-semibold leading-none text-[var(--color-ink)] sm:text-4xl lg:text-[2.625rem]"
@@ -158,11 +158,11 @@ export function HeroBanner({
               Ки-мастер
             </h1>
             <p className="text-sm text-[var(--color-ink-2)]">
-              Lost Ark RU, декабрь 2026
+              Русская версия, декабрь 2026
             </p>
           </div>
 
-          <p className="min-w-0 truncate text-sm font-medium text-[var(--color-ink-2)] md:max-w-[54%] md:text-right">
+          <p className="min-w-0 text-pretty text-sm font-medium leading-snug text-[var(--color-ink-2)] md:max-w-[56%] md:text-right">
             {build.tagline}
           </p>
         </div>
@@ -221,14 +221,14 @@ export function HeroBanner({
 
                   <div className="relative flex min-h-[62px] items-center justify-between gap-2.5 px-3.5 py-2.5 pl-4.5">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex min-w-0 items-center gap-2">
                         <SpecIcon
                           className="h-4 w-4 shrink-0"
                           style={{ color: stance.swatchVar }}
                           aria-hidden="true"
                         />
                         <span className="truncate font-display-anikka text-lg font-semibold leading-tight text-[var(--color-ink)]">
-                          {formatTerm(stance.profile.name)}
+                          {stance.profile.name.ru}
                         </span>
                       </div>
                       <p className="mt-0.5 truncate text-xs text-[var(--color-ink-2)]">
@@ -300,7 +300,7 @@ export function HeroBanner({
         {/* Row 3: Ultra-compact 4 inline KPIs separated by subtle hairline */}
         <dl className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-[var(--color-rule)] pt-3 lg:flex lg:flex-wrap lg:items-baseline lg:justify-between lg:gap-x-6 lg:gap-y-2">
           <div className="flex min-w-0 flex-col gap-0.5 lg:flex-row lg:items-baseline lg:gap-2">
-            <dt className="shrink-0 text-xs text-[var(--color-muted)]">Основной стат</dt>
+            <dt className="shrink-0 text-xs text-[var(--color-muted)]">Основной параметр</dt>
             <dd className="flex flex-wrap items-baseline gap-x-1.5">
               <span className="whitespace-nowrap text-sm font-semibold leading-snug text-[var(--color-ink)]">
                 {primaryStat.label}

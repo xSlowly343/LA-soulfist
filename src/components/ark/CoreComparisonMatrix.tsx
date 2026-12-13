@@ -35,13 +35,13 @@ interface MetricDefinition {
 const METRICS: readonly MetricDefinition[] = [
   {
     key: 'burstRating',
-    label: 'Бурст',
-    fullLabel: 'Пиковый бурст-урон в короткое окно',
+    label: 'Пик урона',
+    fullLabel: 'Пиковый урон в короткое окно',
   },
   {
     key: 'sustainRating',
     label: 'Стабильность',
-    fullLabel: 'Стабильность урона в затяжном бою',
+    fullLabel: 'Стабильный урон в затяжном бою',
   },
   {
     key: 'difficultyRating',
@@ -51,8 +51,8 @@ const METRICS: readonly MetricDefinition[] = [
   },
   {
     key: 'timingSensitivity',
-    label: 'Тайминги',
-    fullLabel: 'Чувствительность к таймингам и перефазам босса',
+    label: 'Окна боя',
+    fullLabel: 'Зависимость от окон урона и перефаз босса',
     isCautionMetric: true,
   },
   {
@@ -62,7 +62,7 @@ const METRICS: readonly MetricDefinition[] = [
   },
   {
     key: 'utilityRating',
-    label: 'Утилити',
+    label: 'Полезность',
     fullLabel: 'Изнурение, разрушение и контратаки',
   },
 ] as const;
@@ -71,6 +71,11 @@ const CORE_ORDER: Record<CoreId, number> = {
   '111': 1,
   '222': 2,
   '333': 3,
+};
+
+const SPEC_SHORT_CODE: Record<SpecId, 'RS' | 'SA'> = {
+  rs: 'RS',
+  eo: 'SA',
 };
 
 const MARTIAL_EASE = [0.16, 1, 0.3, 1] as const;
@@ -113,7 +118,7 @@ export function CoreComparisonMatrix({
   specBuilds,
   allBuilds,
 }: CoreComparisonMatrixProps) {
-  const { selectBuild, formatTerm } = useGuide();
+  const { selectBuild } = useGuide();
   const [scope, setScope] = useState<MatrixScope>('spec');
   const [announcement, setAnnouncement] = useState<string>('');
 
@@ -135,8 +140,8 @@ export function CoreComparisonMatrix({
     setScope(nextScope);
     setAnnouncement(
       nextScope === 'spec'
-        ? `Показаны 3 сборки специализации ${formatTerm(SPEC_LABELS[activeBuild.spec])}.`
-        : 'Показаны все 6 сборок обеих специализаций для сравнения.',
+        ? `Показаны 3 сборки стойки «${SPEC_LABELS[activeBuild.spec].ru}».`
+        : 'Показаны все 6 сборок обеих стоек для сравнения.',
     );
   };
 
@@ -169,13 +174,13 @@ export function CoreComparisonMatrix({
     <section
       id="cores"
       aria-labelledby="cores-heading"
-      className="mx-auto max-w-[1360px] px-4 py-[var(--space-xl)] sm:px-6"
+      className="mx-auto max-w-[1360px] px-4 py-[var(--space-lg)] sm:px-6"
     >
-      {/* Minimal Header + Scope Switcher */}
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      {/* Компактный однострочный заголовок и переключатель охвата */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2
           id="cores-heading"
-          className="font-display text-[1.875rem] font-semibold leading-[1.15] text-ink md:text-[2.5rem]"
+          className="font-display-anikka text-2xl font-semibold leading-[1.12] text-ink sm:text-3xl lg:text-[2.5rem]"
         >
           Сравнение комплектов ядер
         </h2>
@@ -183,11 +188,11 @@ export function CoreComparisonMatrix({
         <div
           role="tablist"
           aria-label="Охват сравнения сборок"
-          className="inline-flex w-fit shrink-0 items-center rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-[3px]"
+          className="inline-flex w-fit shrink-0 items-center rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-[3px]"
         >
           {(
             [
-              { id: 'spec' as const, label: 'Текущий спек', ref: specTabRef },
+              { id: 'spec' as const, label: 'Текущая стойка', ref: specTabRef },
               { id: 'all' as const, label: 'Все 6 сборок', ref: allTabRef },
             ] as const
           ).map((tab) => {
@@ -204,7 +209,7 @@ export function CoreComparisonMatrix({
                 tabIndex={isSelected ? 0 : -1}
                 onClick={() => handleScopeChange(tab.id)}
                 onKeyDown={(e) => handleScopeKeyDown(e, tab.id)}
-                className="relative min-h-[40px] whitespace-nowrap rounded-[var(--radius-sm)] px-3.5 py-2 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)]"
+                className="relative min-h-[36px] whitespace-nowrap rounded-[var(--radius-xs)] px-3 py-1.5 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)]"
                 style={{
                   color: isSelected ? 'var(--color-accent-ink)' : 'var(--color-ink-2)',
                 }}
@@ -213,7 +218,7 @@ export function CoreComparisonMatrix({
                   <motion.span
                     layoutId="core-matrix-scope-pill"
                     transition={{ duration: 0.22, ease: MARTIAL_EASE }}
-                    className="absolute inset-0 rounded-[var(--radius-sm)] bg-accent"
+                    className="absolute inset-0 rounded-[var(--radius-xs)] bg-accent"
                     aria-hidden="true"
                   />
                 )}
@@ -228,28 +233,30 @@ export function CoreComparisonMatrix({
         {announcement}
       </div>
 
-      {/* 3-Column Horizontal Comparison Grid (3 cards per row: 111 / 222 / 333) */}
+      {/* Трёхколоночная сетка карточек сравнения (111 / 222 / 333) */}
       <div
         id={`${scopeTabIdPrefix}-panel`}
         role="tabpanel"
         aria-labelledby={`${scopeTabIdPrefix}-${scope}`}
       >
         {visibleBuilds.length === 0 ? (
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 text-sm text-ink-2">
+          <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-sm text-ink-2">
             Нет сборок для отображения.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
             {visibleBuilds.map((build) => {
               const isActive = build.id === activeBuild.id;
-              const specName = formatTerm(SPEC_LABELS[build.spec]);
+              const specFullName = SPEC_LABELS[build.spec].ru;
+              const specCode = SPEC_SHORT_CODE[build.spec];
               const specColor = getSpecSwatchColor(build.spec);
+              const summaryLine = build.tagline || build.metrics.recommendedFor;
 
               return (
                 <article
                   key={build.id}
                   aria-current={isActive ? 'true' : undefined}
-                  className="relative flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border p-4 transition-[border-color,background-color] duration-[var(--dur-short)] sm:p-5"
+                  className="relative flex min-w-0 flex-col justify-between overflow-hidden rounded-[var(--radius-card)] border p-4 transition-[border-color,background-color] duration-[var(--dur-short)]"
                   style={{
                     backgroundColor: isActive
                       ? 'var(--color-paper-3)'
@@ -266,10 +273,25 @@ export function CoreComparisonMatrix({
                     />
                   )}
 
-                  {/* Top Identity & 1-line Summary */}
+                  {/* Заголовок карточки и краткое описание */}
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {scope === 'all' && (
+                          <span
+                            title={specFullName}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-paper px-1.5 py-[2px] text-xs font-semibold text-ink-2"
+                          >
+                            <span
+                              className="inline-block h-2.5 w-[2px] shrink-0 rounded-full"
+                              style={{ backgroundColor: specColor }}
+                              aria-hidden="true"
+                            />
+                            <span aria-hidden="true">{specCode}</span>
+                            <span className="sr-only">{specFullName}</span>
+                          </span>
+                        )}
+
                         <span
                           className="font-tabular inline-flex shrink-0 items-center rounded-[var(--radius-xs)] border px-2 py-[2px] text-xs font-semibold text-ink"
                           style={{
@@ -283,21 +305,11 @@ export function CoreComparisonMatrix({
                         >
                           {build.core}
                         </span>
-
-                        {scope === 'all' && (
-                          <span className="inline-flex min-w-0 items-center gap-1.5 rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-paper px-2 py-[2px] text-xs text-ink-2">
-                            <span
-                              className="inline-block h-2.5 w-[2px] shrink-0 rounded-full"
-                              style={{ backgroundColor: specColor }}
-                              aria-hidden="true"
-                            />
-                            <span className="truncate">{specName}</span>
-                          </span>
-                        )}
                       </div>
 
                       <span
-                        className={`shrink-0 text-xs ${
+                        title={build.metrics.dpsProfileLabel}
+                        className={`min-w-0 truncate text-right text-xs ${
                           isActive ? 'text-ink-2' : 'text-ink-muted'
                         }`}
                       >
@@ -305,17 +317,20 @@ export function CoreComparisonMatrix({
                       </span>
                     </div>
 
-                    <h3 className="mt-2.5 font-display text-xl font-semibold leading-snug text-ink">
+                    <h3 className="mt-2 font-display-anikka text-lg font-semibold leading-snug text-ink">
                       {build.title}
                     </h3>
 
-                    <p className="mt-1 text-xs leading-relaxed text-ink-2">
-                      {build.metrics.recommendedFor || build.tagline}
+                    <p
+                      title={summaryLine}
+                      className="mt-1 line-clamp-2 text-xs leading-snug text-ink-2"
+                    >
+                      {summaryLine}
                     </p>
                   </div>
 
-                  {/* Tight Tabular Rating Bars */}
-                  <div className="mt-4 space-y-2 border-t border-[var(--border-subtle)] pt-3.5">
+                  {/* Компактные шкалы характеристик */}
+                  <div className="mt-3.5 space-y-1.5 border-t border-[var(--border-subtle)] pt-3">
                     {METRICS.map((metric) => {
                       const value = getMetricValue(build.metrics, metric.key);
                       const ratio = value / 10;
@@ -329,14 +344,14 @@ export function CoreComparisonMatrix({
                       return (
                         <div
                           key={metric.key}
-                          className="flex items-center gap-2.5"
+                          className="flex items-center gap-2"
                           title={metric.fullLabel}
                         >
-                          <span className="w-[92px] shrink-0 text-xs text-ink-2">
+                          <span className="w-[88px] shrink-0 text-xs text-ink-2">
                             {metric.label}
                           </span>
                           <div
-                            className="h-[5px] flex-1 overflow-hidden rounded-[var(--radius-pill)] bg-paper"
+                            className="h-[4px] flex-1 overflow-hidden rounded-[var(--radius-pill)] bg-paper"
                             aria-hidden="true"
                           >
                             <motion.div
@@ -348,7 +363,7 @@ export function CoreComparisonMatrix({
                             />
                           </div>
                           <span
-                            className="font-tabular w-[32px] shrink-0 text-right text-xs font-semibold text-ink"
+                            className="font-tabular w-[30px] shrink-0 text-right text-xs font-semibold text-ink"
                             aria-label={`${metric.fullLabel}: ${value} из 10`}
                           >
                             {value}
@@ -367,10 +382,10 @@ export function CoreComparisonMatrix({
                     })}
                   </div>
 
-                  {/* One-click Activate Button */}
-                  <div className="mt-4 border-t border-[var(--border-subtle)] pt-3.5">
+                  {/* Кнопка активации сборки */}
+                  <div className="mt-3.5 border-t border-[var(--border-subtle)] pt-3">
                     {isActive ? (
-                      <span className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] bg-accent px-3 py-2 text-sm font-semibold leading-6 text-accent-ink">
+                      <span className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] bg-accent px-3 py-1.5 text-sm font-semibold leading-6 text-accent-ink">
                         <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
                         <span>Активна</span>
                       </span>
@@ -378,7 +393,7 @@ export function CoreComparisonMatrix({
                       <button
                         type="button"
                         onClick={() => handleSelectBuild(build)}
-                        className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border border-rule bg-paper-2 px-3 py-2 text-sm font-medium leading-6 text-ink transition-[border-color,background-color] duration-[var(--dur-short)] hover:border-accent hover:bg-paper-3 active:translate-y-[1px]"
+                        className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border border-rule bg-paper-2 px-3 py-1.5 text-sm font-medium leading-6 text-ink transition-[border-color,background-color] duration-[var(--dur-short)] hover:border-accent hover:bg-paper-3 active:translate-y-[1px]"
                       >
                         <span>Выбрать</span>
                         <span className="font-tabular font-semibold">{build.core}</span>
@@ -391,8 +406,8 @@ export function CoreComparisonMatrix({
           </div>
         )}
 
-        <p className="mt-3 text-xs text-ink-muted">
-          Для «Сложности» и «Таймингов» более высокий балл означает более жёсткие требования к
+        <p className="mt-2.5 text-xs text-ink-muted">
+          Для «Сложности» и «Окон боя» более высокий балл означает более строгие требования к
           исполнению.
         </p>
       </div>

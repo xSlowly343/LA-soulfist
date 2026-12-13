@@ -10,7 +10,6 @@ import {
   Swords,
   X,
 } from 'lucide-react';
-import { useGuide } from '@/context/GuideContext';
 import { GameIcon } from '@/components/layout/GameIcon';
 import type {
   BuildConfig,
@@ -123,7 +122,7 @@ function getSpecialCategoryLabel(category: SkillEntry['category']): string | nul
     case 'awakening':
       return 'Пробуждение';
     case 'hyper-awakening':
-      return 'Гипер';
+      return 'Архипробуждение';
     default:
       return null;
   }
@@ -141,7 +140,6 @@ function resolveGemSkillIconKey(gem: GemEntry): string {
 }
 
 export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
-  const { formatTerm, getSecondaryTerm } = useGuide();
   const [activeFilter, setActiveFilter] = useState<SkillFilterId>('all');
   const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null);
   const [selectedGemKey, setSelectedGemKey] = useState<string | null>(null);
@@ -201,7 +199,7 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
     [build.skills],
   );
 
-  // Non-8-skill gems (e.g. SA Identity Z «Путь Отрешения / Венец отступника»)
+  // Non-8-skill gems (e.g. SA «Путь Отрешения / Венец отступника»)
   const specialIdentityGems = useMemo(
     () => build.gems.filter((gem) => !normalSkillIdSet.has(gem.skillId) && !allSkillIdSet.has(gem.skillId)),
     [build.gems, normalSkillIdSet, allSkillIdSet],
@@ -265,7 +263,7 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
           <span
             title={`Самоцвет неумолимого рока (Урон) Ур. ${matched.damage.recommendedLevel ?? 8}`}
             aria-label={`Самоцвет урона уровень ${matched.damage.recommendedLevel ?? 8}`}
-            className="inline-flex items-center gap-1 rounded-[var(--radius-xs)] border px-1.5 py-0.5 bg-[var(--color-paper)]"
+            className="inline-flex items-center gap-1 rounded-[var(--radius-xs)] border bg-[var(--color-paper)] px-1.5 py-0.5"
             style={{
               borderColor: 'color-mix(in oklch, var(--gem-damage) 42%, var(--color-rule))',
             }}
@@ -289,7 +287,7 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
           <span
             title={`Самоцвет предвечного огня (КД) Ур. ${matched.cooldown.recommendedLevel ?? 8}`}
             aria-label={`Самоцвет перезарядки уровень ${matched.cooldown.recommendedLevel ?? 8}`}
-            className="inline-flex items-center gap-1 rounded-[var(--radius-xs)] border px-1.5 py-0.5 bg-[var(--color-paper)]"
+            className="inline-flex items-center gap-1 rounded-[var(--radius-xs)] border bg-[var(--color-paper)] px-1.5 py-0.5"
             style={{
               borderColor: 'color-mix(in oklch, var(--gem-cooldown) 42%, var(--color-rule))',
             }}
@@ -319,7 +317,6 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
     const gemIconKey = resolveGemIconKey(gem);
     const skillIconKey = resolveGemSkillIconKey(gem);
     const gemAccent = isDamage ? 'var(--gem-damage)' : 'var(--gem-cooldown)';
-    const secondary = getSecondaryTerm(gem.skillName);
 
     return (
       <div
@@ -369,7 +366,7 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
           <div className="min-w-0 flex-1 pl-0.5">
             <div className="flex items-baseline justify-between gap-2">
               <span className="truncate text-xs font-semibold text-[var(--color-ink)]">
-                {formatTerm(gem.skillName)}
+                {gem.skillName.ru}
               </span>
               <span
                 className="font-tabular shrink-0 text-xs font-semibold"
@@ -397,7 +394,6 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
                 <span className="rounded-[var(--radius-xs)] border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-1.5 py-0.5 text-[10px]">
                   {GEM_PRIORITY_RU[gem.priority]}
                 </span>
-                {secondary && <span className="text-[var(--color-muted)]">{secondary}</span>}
               </div>
             )}
           </div>
@@ -408,7 +404,7 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
 
   return (
     <div className="space-y-4">
-      {/* Row 2: Iconic Mokitoki 2x4 Skills & Inline Gems Card */}
+      {/* Row 2: Iconic 2x4 Skills & Inline Gems Card */}
       <div className="anikka-panel p-4 sm:p-5">
         {/* Card Header (Row 1) + Dedicated Single-Line Filter Bar (Row 2) */}
         <div className="flex items-baseline justify-between gap-3">
@@ -458,7 +454,7 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
           <div className="mt-4 flex flex-col items-start gap-3 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--color-paper)] p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2.5 text-sm text-[var(--color-ink-2)]">
               <Info className="h-4 w-4 shrink-0 text-[var(--color-seal)]" aria-hidden="true" />
-              <span>Нет умений с выбранным тегом в этой сборке.</span>
+              <span>Нет умений с выбранным свойством в этой сборке.</span>
             </div>
             <button
               type="button"
@@ -509,9 +505,9 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
 
                   {/* 2. Skill Title (top) + 3 Color-Coded Tripod Chips & Authentic Rune Icon (bottom) */}
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 min-w-0">
+                    <div className="flex min-w-0 items-center gap-1.5">
                       <span className="truncate text-sm font-semibold leading-tight text-[var(--color-ink)]">
-                        {formatTerm(skill.name)}
+                        {skill.name.ru}
                       </span>
                       {isCounter && (
                         <span
@@ -533,8 +529,8 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
                       )}
                     </div>
 
-                    <div className="mt-1 flex items-center gap-1.5 min-w-0">
-                      {/* 3 Color-Coded Tripod Chips (Tier 1 Cyan / Tier 2 Emerald / Tier 3 Antique Gold) */}
+                    <div className="mt-1 flex min-w-0 items-center gap-1.5">
+                      {/* 3 Color-Coded Tripod Chips */}
                       {skill.tripods.length > 0 && (
                         <div className="flex shrink-0 items-center gap-1">
                           {skill.tripods.map((tripod) => {
@@ -592,7 +588,7 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
             className="mt-4 rounded-[var(--radius-sm)] border border-[var(--accent-border)] bg-[var(--color-paper)] p-4"
           >
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3 min-w-0">
+              <div className="flex min-w-0 items-start gap-3">
                 <GameIcon
                   iconKey={selectedSkill.iconKey}
                   category="skills"
@@ -603,7 +599,7 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h4 className="text-base font-semibold leading-tight text-[var(--color-ink)]">
-                      {formatTerm(selectedSkill.name)}
+                      {selectedSkill.name.ru}
                     </h4>
                     <span className="font-tabular rounded-[var(--radius-xs)] border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-1.5 py-0.5 text-xs text-[var(--color-ink-2)]">
                       Ур. {selectedSkill.level}
@@ -612,21 +608,16 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
                       selectedSkill.baseCooldownSec > 0 && (
                         <span className="font-tabular inline-flex items-center gap-1 text-xs text-[var(--color-muted)]">
                           <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{selectedSkill.baseCooldownSec}с</span>
+                          <span>{selectedSkill.baseCooldownSec} с</span>
                         </span>
                       )}
                     {typeof selectedSkill.damageSharePct === 'number' &&
                       selectedSkill.damageSharePct > 0 && (
                         <span className="font-tabular text-xs font-medium text-[var(--color-accent)]">
-                          ~{selectedSkill.damageSharePct}% ДПС
+                          ~{selectedSkill.damageSharePct}% урона
                         </span>
                       )}
                   </div>
-                  {getSecondaryTerm(selectedSkill.name) && (
-                    <p className="mt-0.5 text-xs text-[var(--color-muted)]">
-                      {getSecondaryTerm(selectedSkill.name)}
-                    </p>
-                  )}
                 </div>
               </div>
 
@@ -636,10 +627,10 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
                     href={selectedSkill.codexUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label={`Открыть умение ${selectedSkill.name.ru} в Lost Ark Codex RU`}
+                    aria-label={`Открыть умение ${selectedSkill.name.ru} в Кодексе`}
                     className="inline-flex min-h-11 items-center gap-1 whitespace-nowrap rounded-[var(--radius-xs)] border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-2.5 py-1.5 text-xs font-medium leading-6 text-[var(--color-ink-2)] transition-colors duration-[var(--dur-short)] hover:border-[var(--accent-border)] hover:text-[var(--color-ink)]"
                   >
-                    <span>Codex</span>
+                    <span>Кодекс</span>
                     <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   </a>
                 )}
@@ -681,13 +672,13 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
                 <span className="rounded-[var(--radius-xs)] border border-[var(--accent-border)] bg-[var(--accent-subtle)] px-2 py-0.5 font-medium text-[var(--color-accent)]">
                   {typeof selectedSkill.hypeTimeCostSec === 'number' &&
                   selectedSkill.hypeTimeCostSec > 0
-                    ? `Сила (-${selectedSkill.hypeTimeCostSec}с)`
-                    : 'Сила'}
+                    ? `Умение Силы (−${selectedSkill.hypeTimeCostSec} с)`
+                    : 'Умение Силы'}
                 </span>
               )}
               {selectedSkill.skillSchool === 'martial' && (
                 <span className="rounded-[var(--radius-xs)] border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-2 py-0.5 text-[var(--color-ink-2)]">
-                  Боевое искусство
+                  Обычное умение
                 </span>
               )}
               {(selectedSkill.category === 'counter' ||
@@ -737,7 +728,7 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
                           {tripod.tier}-{tripod.slot}
                         </span>
                         <span className="text-xs font-semibold text-[var(--color-ink)]">
-                          {formatTerm(tripod.name)}
+                          {tripod.name.ru}
                         </span>
                       </div>
                       <p className="mt-1.5 text-xs leading-relaxed text-[var(--color-ink-2)]">
@@ -749,7 +740,7 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
                             Альт. (слот {tripod.alternative.slot}):{' '}
                           </span>
                           <span className="text-[var(--color-ink)]">
-                            {formatTerm(tripod.alternative.name)}
+                            {tripod.alternative.name.ru}
                           </span>
                           <span>: {tripod.alternative.reason}</span>
                         </p>
@@ -764,7 +755,7 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
             {(selectedSkill.rune || gemsBySkillId.has(selectedSkill.id)) && (
               <div className="mt-3 flex flex-col gap-2.5 border-t border-[var(--border-subtle)] pt-3 sm:flex-row sm:items-start sm:justify-between">
                 {selectedSkill.rune && (
-                  <div className="flex items-start gap-2.5 min-w-0">
+                  <div className="flex min-w-0 items-start gap-2.5">
                     <GameIcon
                       iconKey={selectedSkill.rune.iconKey}
                       category="runes"
@@ -775,7 +766,7 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
                     />
                     <div className="min-w-0 text-xs leading-relaxed">
                       <p className="font-semibold text-[var(--color-ink)]">
-                        Руна {formatTerm(selectedSkill.rune.name)}{' '}
+                        Руна {selectedSkill.rune.name.ru}{' '}
                         <span
                           className="font-normal"
                           style={{ color: RUNE_RARITY_META[selectedSkill.rune.rarity].colorVar }}
@@ -817,7 +808,7 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
         {(allSpecialSkills.length > 0 || specialIdentityGems.length > 0) && (
           <div className="mt-4 border-t border-[var(--color-rule)] pt-3.5">
             <p className="mb-2.5 text-xs font-medium text-[var(--color-muted)]">
-              Пробуждение, T-умение и особые самоцветы
+              Пробуждение, Т-умение и особые самоцветы
             </p>
 
             <div
@@ -854,7 +845,7 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
                     />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-semibold text-[var(--color-ink)]">
-                        {formatTerm(skill.name)}
+                        {skill.name.ru}
                       </p>
                       <p className="truncate text-[11px] text-[var(--color-muted)]">
                         {categoryLabel}
@@ -900,10 +891,10 @@ export function SkillsGemsSection({ build }: SkillsGemsSectionProps) {
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-semibold leading-snug text-[var(--color-ink)]">
-                        {formatTerm(gem.skillName)}
+                        {gem.skillName.ru}
                       </p>
                       <p className="text-[11px] text-[var(--color-muted)]">
-                        Самоцвет идентичности
+                        Самоцвет стойки
                       </p>
                     </div>
                     <span

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, Check, Languages, Link2, Menu, X } from 'lucide-react';
+import { BookOpen, Check, Link2, Menu, X } from 'lucide-react';
 import { CORE_OPTIONS, useGuide } from '@/context/GuideContext';
+import type { SpecId } from '@/types/soulfist';
 import { GameIcon } from './GameIcon';
 
 export interface NavSectionItem {
@@ -9,11 +10,20 @@ export interface NavSectionItem {
 }
 
 export const NAV_SECTIONS: readonly NavSectionItem[] = [
-  { id: 'skills', label: 'Билд' },
+  { id: 'skills', label: 'Сборка' },
   { id: 'cores', label: 'Ядра' },
   { id: 'rotations', label: 'Ротации' },
   { id: 'calculator', label: 'Калькулятор' },
   { id: 'raid-tips', label: 'Рейды' },
+] as const;
+
+const SPEC_SWITCH_OPTIONS: readonly {
+  id: SpecId;
+  shortLabel: 'RS' | 'SA';
+  fullLabel: string;
+}[] = [
+  { id: 'rs', shortLabel: 'RS', fullLabel: 'Воплощение Силы' },
+  { id: 'eo', shortLabel: 'SA', fullLabel: 'Путь Отрешения' },
 ] as const;
 
 export interface NavbarProps {
@@ -50,14 +60,13 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
 }
 
 export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
-  const { spec, core, showEnTerms, toggleShowEnTerms, getShareUrl } = useGuide();
+  const { spec, core, setSpec, setCore, getShareUrl } = useGuide();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  const specShort = spec === 'rs' ? 'RS' : 'SA';
-  const coreShort = CORE_OPTIONS.find((item) => item.id === core)?.shortLabel ?? core;
+  const activeSpecName = spec === 'rs' ? 'Воплощение Силы' : 'Путь Отрешения';
 
   useEffect(() => {
     return () => {
@@ -106,7 +115,7 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
         className="sticky top-0 border-b border-[var(--color-rule)] bg-[var(--color-paper-2)]"
         style={{ zIndex: 'var(--z-sticky-nav)', height: 'var(--nav-height)' }}
       >
-        <div className="mx-auto flex h-full max-w-[1360px] items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex h-full max-w-[1360px] items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6">
           {/* Brand mark */}
           <a
             href="#overview"
@@ -127,7 +136,7 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
           {/* Primary desktop section links */}
           <nav
             aria-label="Разделы руководства"
-            className="hidden lg:flex lg:items-center lg:gap-1"
+            className="hidden lg:flex lg:items-center lg:gap-0.5 xl:gap-1"
           >
             {NAV_SECTIONS.map((item) => {
               const isCurrent = activeSection === item.id;
@@ -136,7 +145,7 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
                   key={item.id}
                   href={`#${item.id}`}
                   aria-current={isCurrent ? 'location' : undefined}
-                  className={`inline-flex items-center whitespace-nowrap rounded-[var(--radius-sm)] px-3 py-1.5 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)] ${
+                  className={`inline-flex items-center whitespace-nowrap rounded-[var(--radius-sm)] px-2.5 py-1.5 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)] xl:px-3 ${
                     isCurrent
                       ? 'bg-[var(--accent-muted)] text-[var(--color-ink)]'
                       : 'text-[var(--color-ink-2)] hover:bg-[var(--color-paper-3)] hover:text-[var(--color-ink)]'
@@ -148,44 +157,68 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
             })}
           </nav>
 
-          {/* Right control cluster */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {/* Compact active spec/core pill */}
-            <a
-              href="#overview"
-              aria-label={`Активная сборка: ${spec === 'rs' ? 'Воплощение Силы' : 'Путь Отрешения'}, ядра ${coreShort}`}
-              className="hidden sm:inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] border border-[var(--accent-border)] bg-[var(--accent-muted)] px-2.5 py-1 text-xs font-medium leading-6 text-[var(--color-ink)] transition-colors duration-[var(--dur-short)] hover:border-[var(--accent-border-strong)]"
+          {/* Right control cluster: Dual Interactive Switchers (RS|SA + 111|222|333) + Glossary + Share */}
+          <div className="flex shrink-0 items-center gap-1.5 xl:gap-2">
+            {/* Switcher 1: Spec (RS | SA) */}
+            <div
+              role="group"
+              aria-label="Выбор стойки Ки-мастера"
+              className="inline-flex items-center gap-0.5 rounded-[var(--radius-pill)] border border-[var(--accent-border)] bg-[var(--color-paper)] p-0.5"
             >
-              <span className="font-semibold text-[var(--color-accent)]">{specShort}</span>
-              <span className="border-l border-[var(--accent-border)] pl-1.5 font-tabular text-xs text-[var(--color-ink)]">
-                {coreShort}
-              </span>
-            </a>
+              {SPEC_SWITCH_OPTIONS.map((option) => {
+                const isActive = spec === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => setSpec(option.id)}
+                    aria-pressed={isActive}
+                    aria-label={`${option.fullLabel} (${option.shortLabel})`}
+                    title={option.fullLabel}
+                    className={`inline-flex min-h-9 items-center justify-center whitespace-nowrap rounded-[var(--radius-pill)] px-2.5 py-1 font-tabular text-xs font-semibold leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px ${
+                      isActive
+                        ? 'bg-[var(--color-accent)] text-[var(--color-accent-ink)]'
+                        : 'text-[var(--color-ink-2)] hover:text-[var(--color-ink)]'
+                    }`}
+                  >
+                    {option.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
 
-            {/* RU / RU+EN terminology switch */}
-            <button
-              type="button"
-              onClick={toggleShowEnTerms}
-              aria-pressed={showEnTerms}
-              aria-label="Переключить отображение английских терминов"
-              className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border px-2.5 py-1.5 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px sm:px-3 ${
-                showEnTerms
-                  ? 'border-[var(--accent-border-strong)] bg-[var(--accent-muted)] text-[var(--color-ink)]'
-                  : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--accent-border)] hover:text-[var(--color-ink)]'
-              }`}
+            {/* Switcher 2: Core Build (111 | 222 | 333) */}
+            <div
+              role="group"
+              aria-label="Выбор ядер Порядка"
+              className="hidden sm:inline-flex items-center gap-0.5 rounded-[var(--radius-pill)] border border-[var(--color-rule)] bg-[var(--color-paper)] p-0.5"
             >
-              <Languages
-                className="h-4 w-4 shrink-0 text-[var(--color-accent)]"
-                aria-hidden="true"
-              />
-              <span>{showEnTerms ? 'RU+EN' : 'RU'}</span>
-            </button>
+              {CORE_OPTIONS.map((option) => {
+                const isActive = core === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => setCore(option.id)}
+                    aria-pressed={isActive}
+                    aria-label={`Ядра ${option.shortLabel}`}
+                    className={`inline-flex min-h-9 items-center justify-center whitespace-nowrap rounded-[var(--radius-pill)] px-2.5 py-1 font-tabular text-xs font-semibold leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px ${
+                      isActive
+                        ? 'bg-[var(--color-accent)] text-[var(--color-accent-ink)]'
+                        : 'text-[var(--color-ink-2)] hover:text-[var(--color-ink)]'
+                    }`}
+                  >
+                    {option.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
 
             {/* Glossary modal trigger (tablet & desktop) */}
             <button
               type="button"
               onClick={onOpenGlossary}
-              className="hidden md:inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-3 py-1.5 text-sm font-medium leading-6 text-[var(--color-ink-2)] transition-colors duration-[var(--dur-short)] hover:border-[var(--accent-border)] hover:text-[var(--color-ink)] active:translate-y-px"
+              className="hidden md:inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-2.5 py-1.5 text-sm font-medium leading-6 text-[var(--color-ink-2)] transition-colors duration-[var(--dur-short)] hover:border-[var(--accent-border)] hover:text-[var(--color-ink)] active:translate-y-px xl:px-3"
             >
               <BookOpen className="h-4 w-4 shrink-0 text-[var(--color-seal)]" aria-hidden="true" />
               <span>Словарь</span>
@@ -196,7 +229,7 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
               type="button"
               onClick={handleShareClick}
               aria-label="Скопировать ссылку на текущую сборку"
-              className={`hidden sm:inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border px-3 py-1.5 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px ${
+              className={`hidden md:inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border px-2.5 py-1.5 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px xl:px-3 ${
                 copied
                   ? 'border-[var(--accent-border-strong)] bg-[var(--accent-muted)] text-[var(--color-ink)]'
                   : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--accent-border)] hover:text-[var(--color-ink)]'
@@ -255,15 +288,71 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
             className="relative border-b border-[var(--color-rule)] bg-[var(--color-paper-2)] px-4 py-4 sm:px-6"
           >
             <div className="mx-auto max-w-[1360px]">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-rule)] pb-3">
-                <div className="flex items-center gap-2 text-sm text-[var(--color-ink-2)]">
-                  <span>Сборка:</span>
-                  <span className="font-semibold text-[var(--color-accent)]">
-                    {spec === 'rs' ? 'Воплощение Силы' : 'Путь Отрешения'}
+              {/* Interactive Spec + Core Switchers inside mobile drawer */}
+              <div className="mb-3.5 space-y-2.5 border-b border-[var(--color-rule)] pb-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-[var(--color-ink-2)]">
+                    Стойка:{' '}
+                    <strong className="font-semibold text-[var(--color-ink)]">
+                      {activeSpecName}
+                    </strong>
                   </span>
-                  <span className="font-tabular rounded-[var(--radius-xs)] border border-[var(--accent-border)] bg-[var(--accent-muted)] px-2 py-0.5 text-xs text-[var(--color-ink)]">
-                    {coreShort}
+                  <div
+                    role="group"
+                    aria-label="Переключение стойки в меню"
+                    className="inline-flex items-center gap-0.5 rounded-[var(--radius-pill)] border border-[var(--accent-border)] bg-[var(--color-paper)] p-0.5"
+                  >
+                    {SPEC_SWITCH_OPTIONS.map((option) => {
+                      const isActive = spec === option.id;
+                      return (
+                        <button
+                          key={`mobile-spec-${option.id}`}
+                          type="button"
+                          onClick={() => setSpec(option.id)}
+                          aria-pressed={isActive}
+                          aria-label={`${option.fullLabel} (${option.shortLabel})`}
+                          className={`inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-[var(--radius-pill)] px-3.5 py-1 font-tabular text-xs font-semibold leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px ${
+                            isActive
+                              ? 'bg-[var(--color-accent)] text-[var(--color-accent-ink)]'
+                              : 'text-[var(--color-ink-2)] hover:text-[var(--color-ink)]'
+                          }`}
+                        >
+                          {option.shortLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-[var(--color-ink-2)]">
+                    Ядра Порядка
                   </span>
+                  <div
+                    role="group"
+                    aria-label="Переключение ядер Порядка в меню"
+                    className="inline-flex items-center gap-0.5 rounded-[var(--radius-pill)] border border-[var(--color-rule)] bg-[var(--color-paper)] p-0.5"
+                  >
+                    {CORE_OPTIONS.map((option) => {
+                      const isActive = core === option.id;
+                      return (
+                        <button
+                          key={`mobile-core-${option.id}`}
+                          type="button"
+                          onClick={() => setCore(option.id)}
+                          aria-pressed={isActive}
+                          aria-label={`Ядра ${option.shortLabel}`}
+                          className={`inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-[var(--radius-pill)] px-3.5 py-1 font-tabular text-xs font-semibold leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px ${
+                            isActive
+                              ? 'bg-[var(--color-accent)] text-[var(--color-accent-ink)]'
+                              : 'text-[var(--color-ink-2)] hover:text-[var(--color-ink)]'
+                          }`}
+                        >
+                          {option.shortLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 

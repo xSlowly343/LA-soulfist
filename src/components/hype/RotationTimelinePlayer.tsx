@@ -13,7 +13,6 @@ import {
   Sparkles,
   Zap,
 } from 'lucide-react';
-import { useGuide } from '@/context/GuideContext';
 import type {
   BuildConfig,
   HypeLevel,
@@ -21,15 +20,20 @@ import type {
   RotationStep,
   SpecId,
 } from '@/types/soulfist';
-import { clamp } from '@/utils/soulfistMath';
+import { clamp, formatRuDec, formatRuInt } from '@/utils/soulfistMath';
 import { GameIcon } from './GameIcon';
 
 interface RotationTimelinePlayerProps {
   build: BuildConfig;
 }
 
-const SPEED_OPTIONS = [0.5, 1, 1.5] as const;
-type PlaybackSpeed = (typeof SPEED_OPTIONS)[number];
+const SPEED_OPTIONS = [
+  { value: 0.5, label: '×0,5' },
+  { value: 1, label: '×1' },
+  { value: 1.5, label: '×1,5' },
+] as const;
+
+type PlaybackSpeed = (typeof SPEED_OPTIONS)[number]['value'];
 
 function formatHypeOrShenState(
   level: HypeLevel,
@@ -40,21 +44,25 @@ function formatHypeOrShenState(
   colorVar: string;
 } {
   if (spec === 'eo') {
-    const resolvedRank = shenStars ?? (typeof level === 'number' ? level : 0);
-    if (resolvedRank === 3) return { label: 'Шэнь: III ступень', colorVar: 'var(--color-accent)' };
-    if (resolvedRank === 2) return { label: 'Шэнь: II ступень', colorVar: 'var(--color-seal)' };
-    if (resolvedRank === 1) return { label: 'Шэнь: I ступень', colorVar: 'var(--status-info)' };
-    if (level === 'exhaustion') return { label: 'Сброс цикла шэнь', colorVar: 'var(--color-muted)' };
+    const resolvedRank = shenStars ?? (level === 3 ? 3 : 0);
+    if (resolvedRank === 3) {
+      return { label: 'Шэнь: 3-я ступень', colorVar: 'var(--color-accent)' };
+    }
+    if (resolvedRank === 2) {
+      return { label: 'Шэнь: 2-я ступень', colorVar: 'var(--color-seal)' };
+    }
+    if (resolvedRank === 1) {
+      return { label: 'Шэнь: 1-я ступень', colorVar: 'var(--status-info)' };
+    }
+    if (level === 'exhaustion') {
+      return { label: 'Сброс цикла шэнь', colorVar: 'var(--color-muted)' };
+    }
     return { label: 'Набор шэнь', colorVar: 'var(--color-ink-2)' };
   }
 
   switch (level) {
     case 3:
       return { label: '3-я ступень Силы', colorVar: 'var(--hype-3)' };
-    case 2:
-      return { label: '2-я ступень Силы', colorVar: 'var(--hype-2)' };
-    case 1:
-      return { label: '1-я ступень Силы', colorVar: 'var(--hype-1)' };
     case 'exhaustion':
       return { label: 'Усталость', colorVar: 'var(--hype-exhaustion)' };
     case 0:
@@ -63,12 +71,72 @@ function formatHypeOrShenState(
   }
 }
 
+interface DestinyMeta {
+  active: boolean;
+  isProc: boolean;
+  shortLabel: string;
+  fullLabel: string;
+}
+
+function parseDestinyState(rawState?: string): DestinyMeta {
+  const fullLabel = (rawState ?? '').trim() || 'Подготовка';
+  const lower = fullLabel.toLowerCase();
+
+  const isCounterOnly = lower.startsWith('счётчик') || lower.startsWith('счетчик');
+  const isNeutral =
+    isCounterOnly ||
+    lower === 'нет' ||
+    lower.startsWith('нет ') ||
+    lower.startsWith('нет(') ||
+    lower.startsWith('подготовка') ||
+    lower.startsWith('ожидание') ||
+    lower.startsWith('восстановлен') ||
+    lower.startsWith('набор шэнь');
+
+  const isProc =
+    !isNeutral &&
+    (lower.startsWith('предназначение:') ||
+      lower.includes('активац') ||
+      lower.includes('запуск') ||
+      lower.includes('срабатыв') ||
+      lower.includes('обновлен') ||
+      lower.includes('пик:'));
+
+  const active = !isNeutral;
+
+  let shortLabel = 'Нет';
+  if (isCounterOnly) {
+    const countMatch = fullLabel.match(/\d+\/\d+/);
+    shortLabel = countMatch ? `Набор ${countMatch[0]}` : 'Набор';
+  } else if (lower.startsWith('восстановлен')) {
+    shortLabel = 'Отдых';
+  } else if (lower.startsWith('набор шэнь')) {
+    shortLabel = 'Шэнь';
+  } else if (!isNeutral) {
+    if (lower.includes('круговорот')) shortLabel = 'Круговорот';
+    else if (lower.includes('фокус')) shortLabel = 'Фокус';
+    else if (lower.includes('высш')) shortLabel = 'Высш. эн.';
+    else if (lower.includes('уничтожен')) shortLabel = 'Уничтож.';
+    else if (lower.includes('выброс')) shortLabel = 'Выброс ки';
+    else if (lower.includes('отрешен')) shortLabel = 'Отрешение';
+    else if (lower.includes('осколк')) shortLabel = 'Осколки';
+    else if (lower.includes('3 звезды')) shortLabel = '3 звезды';
+    else if (lower.includes('сила') || lower.includes('силы')) shortLabel = 'Сила';
+    else shortLabel = fullLabel.length > 14 ? `${fullLabel.slice(0, 13)}…` : fullLabel;
+  } else {
+    const countMatch = fullLabel.match(/\d+\/\d+/);
+    shortLabel = countMatch ? countMatch[0] : 'Нет';
+  }
+
+  return { active, isProc, shortLabel, fullLabel };
+}
+
 interface PositionedStep {
   step: RotationStep;
   index: number;
   leftPct: number;
   widthPct: number;
-  lane: 0 | 1;
+  lane: number;
 }
 
 function buildRulerTicks(totalDurationSec: number): number[] {
@@ -87,23 +155,22 @@ function buildRulerTicks(totalDurationSec: number): number[] {
 function computeTimelineLayout(
   steps: RotationStep[],
   totalDurationSec: number,
-): { items: PositionedStep[]; hasTwoLanes: boolean } {
+): { items: PositionedStep[]; laneCount: number } {
   const safeTotal = Math.max(1, totalDurationSec);
-  let lane0EndPct = -1;
-  let hasTwoLanes = false;
+  const laneEnds: number[] = [];
 
   const items: PositionedStep[] = steps.map((step, index) => {
-    const rawLeftPct = clamp((step.timestampSec / safeTotal) * 100, 0, 94);
     const minVisualWidthPct = Math.min(11, 100 / Math.max(steps.length, 6));
     const proportionalWidthPct = (Math.max(0.4, step.durationSec) / safeTotal) * 100;
+    const rawLeftPct = clamp((step.timestampSec / safeTotal) * 100, 0, 100 - minVisualWidthPct);
     const widthPct = Math.min(100 - rawLeftPct, Math.max(minVisualWidthPct, proportionalWidthPct));
 
-    let lane: 0 | 1 = 0;
-    if (rawLeftPct < lane0EndPct - 0.5) {
-      lane = 1;
-      hasTwoLanes = true;
+    let lane = laneEnds.findIndex((endPct) => rawLeftPct >= endPct + 0.6);
+    if (lane === -1) {
+      lane = laneEnds.length;
+      laneEnds.push(rawLeftPct + widthPct);
     } else {
-      lane0EndPct = rawLeftPct + widthPct;
+      laneEnds[lane] = rawLeftPct + widthPct;
     }
 
     return {
@@ -115,7 +182,7 @@ function computeTimelineLayout(
     };
   });
 
-  return { items, hasTwoLanes };
+  return { items, laneCount: Math.max(1, laneEnds.length) };
 }
 
 function findStepIndexForTime(steps: RotationStep[], currentSec: number): number {
@@ -132,7 +199,6 @@ function findStepIndexForTime(steps: RotationStep[], currentSec: number): number
 }
 
 export function RotationTimelinePlayer({ build }: RotationTimelinePlayerProps) {
-  const { formatTerm, getSecondaryTerm } = useGuide();
   const prefersReducedMotion = useReducedMotion();
 
   const scenarios = build.rotations;
@@ -288,7 +354,7 @@ export function RotationTimelinePlayer({ build }: RotationTimelinePlayerProps) {
   };
 
   const rulerTicks = useMemo(() => buildRulerTicks(totalDurationSec), [totalDurationSec]);
-  const { items: timelineItems, hasTwoLanes } = useMemo(
+  const { items: timelineItems, laneCount } = useMemo(
     () => computeTimelineLayout(sortedSteps, totalDurationSec),
     [sortedSteps, totalDurationSec],
   );
@@ -296,7 +362,7 @@ export function RotationTimelinePlayer({ build }: RotationTimelinePlayerProps) {
   if (!activeScenario || sortedSteps.length === 0) {
     return (
       <div className="anikka-panel p-5 text-sm text-[var(--color-ink-2)]">
-        Для выбранной комбинации специализации и ядер пока не задан сценарий ротации.
+        Для выбранной сборки сценарий ротации пока не задан.
       </div>
     );
   }
@@ -304,20 +370,23 @@ export function RotationTimelinePlayer({ build }: RotationTimelinePlayerProps) {
   const activeStep = sortedSteps[activeStepIndex] ?? sortedSteps[0];
   const playheadPct = clamp((playheadSec / totalDurationSec) * 100, 0, 100);
   const stateBadge = formatHypeOrShenState(activeStep.hypeLevel, build.spec, activeStep.shenStars);
-  const activeStepTitle = formatTerm(activeStep.skillName);
-  const activeStepSecondary = getSecondaryTerm(activeStep.skillName);
+  const activeStepTitle = activeStep.skillName.ru;
   const activeIconKey = activeStep.iconKey || activeStep.skillId;
-  const minTrackWidthPx = Math.max(660, sortedSteps.length * 76);
+  const activeAdrenaline = clamp(Math.round(activeStep.adrenalineStacks ?? 0), 0, 6);
+  const activeDestiny = parseDestinyState(activeStep.destinyState);
+  const minTrackWidthPx = Math.max(660, sortedSteps.length * 74);
 
   return (
     <div className="anikka-panel overflow-hidden">
       {/* Compact Header & Scenario Tabs */}
-      <div className="flex flex-col gap-3 border-b border-[var(--color-rule)] px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-2.5 border-b border-[var(--color-rule)] px-4 py-3 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
-          <h3 className="font-display-anikka text-xl font-semibold text-[var(--color-ink)]">
+          <h3 className="font-display-anikka text-lg font-semibold text-[var(--color-ink)] sm:text-xl">
             Ротация по шагам
           </h3>
-          <p className="mt-0.5 text-sm text-[var(--color-ink-2)]">{activeScenario.summary}</p>
+          <p className="mt-0.5 text-xs text-[var(--color-ink-2)] sm:text-sm">
+            {activeScenario.summary}
+          </p>
         </div>
 
         {scenarios.length > 1 && (
@@ -349,13 +418,13 @@ export function RotationTimelinePlayer({ build }: RotationTimelinePlayerProps) {
         )}
       </div>
 
-      {/* Transport Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] px-4 py-2.5 sm:px-5">
+      {/* Compact Transport Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-2.5 sm:px-5">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={handleTogglePlay}
-            className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--accent-border-strong)] bg-[var(--color-accent)] px-3.5 text-sm leading-7 font-semibold whitespace-nowrap text-[var(--color-accent-ink)] transition-opacity duration-200 hover:opacity-90 active:translate-y-px"
+            className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--accent-border-strong)] bg-[var(--color-accent)] px-3.5 text-xs leading-7 font-semibold whitespace-nowrap text-[var(--color-accent-ink)] transition-opacity duration-200 hover:opacity-90 active:translate-y-px sm:text-sm"
           >
             {isPlaying ? (
               <>
@@ -401,31 +470,35 @@ export function RotationTimelinePlayer({ build }: RotationTimelinePlayerProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1" role="group" aria-label="Скорость воспроизведения">
+          <div
+            className="inline-flex items-center gap-1"
+            role="group"
+            aria-label="Скорость воспроизведения"
+          >
             {SPEED_OPTIONS.map((spd) => {
-              const isCurrent = playbackSpeed === spd;
+              const isCurrent = playbackSpeed === spd.value;
               return (
                 <button
-                  key={spd}
+                  key={spd.value}
                   type="button"
                   aria-pressed={isCurrent}
-                  onClick={() => setPlaybackSpeed(spd)}
+                  onClick={() => setPlaybackSpeed(spd.value)}
                   className={`font-tabular inline-flex h-11 items-center justify-center rounded-[var(--radius-sm)] border px-2.5 text-xs leading-7 font-medium whitespace-nowrap transition-colors duration-200 ${
                     isCurrent
                       ? 'border-[var(--accent-border)] bg-[var(--accent-muted)] text-[var(--color-ink)]'
                       : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-muted)] hover:text-[var(--color-ink)]'
                   }`}
                 >
-                  {spd}x
+                  {spd.label}
                 </button>
               );
             })}
           </div>
 
-          <div className="font-tabular inline-flex h-11 items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-3 text-sm text-[var(--color-ink)]">
+          <div className="font-tabular inline-flex h-11 items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-3 text-xs text-[var(--color-ink)] sm:text-sm">
             <Clock className="h-4 w-4 text-[var(--color-accent)]" aria-hidden="true" />
             <span>
-              {playheadSec.toFixed(1)} с / {totalDurationSec.toFixed(1)} с
+              {formatRuDec(playheadSec, 1)} с / {formatRuDec(totalDurationSec, 1)} с
             </span>
           </div>
         </div>
@@ -435,12 +508,12 @@ export function RotationTimelinePlayer({ build }: RotationTimelinePlayerProps) {
       <div
         tabIndex={0}
         role="region"
-        aria-label="Шкала ротации. Нажмите стрелки влево и вправо для перехода по шагам или пробел для воспроизведения."
+        aria-label="Шкала ротации. Используйте стрелки влево и вправо для выбора шага или пробел для воспроизведения."
         onKeyDown={handleTimelineKeyDown}
         onMouseEnter={() => {
           if (isPlaying) setIsPlaying(false);
         }}
-        className="overflow-x-auto bg-[var(--color-paper)] px-4 py-4 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-focus)] sm:px-5"
+        className="overflow-x-auto bg-[var(--color-paper)] px-4 py-3.5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-focus)] sm:px-5"
       >
         <div className="relative" style={{ minWidth: `${minTrackWidthPx}px` }}>
           {/* Seconds Ruler */}
@@ -449,11 +522,7 @@ export function RotationTimelinePlayer({ build }: RotationTimelinePlayerProps) {
               const pct = clamp((sec / totalDurationSec) * 100, 0, 100);
               const isLast = pct >= 98;
               return (
-                <div
-                  key={sec}
-                  className="absolute top-0 bottom-0"
-                  style={{ left: `${pct}%` }}
-                >
+                <div key={sec} className="absolute top-0 bottom-0" style={{ left: `${pct}%` }}>
                   <div className="h-2 w-px bg-[var(--color-rule)]" />
                   <span
                     className={`font-tabular absolute top-2 text-[11px] text-[var(--color-muted)] ${
@@ -490,11 +559,8 @@ export function RotationTimelinePlayer({ build }: RotationTimelinePlayerProps) {
             </div>
           )}
 
-          {/* Cast Blocks Lanes + GPU-Only Playhead Overlay */}
-          <div
-            className="relative mt-2.5"
-            style={{ height: hasTwoLanes ? '100px' : '50px' }}
-          >
+          {/* Cast Blocks Lanes + GPU-Only Playhead */}
+          <div className="relative mt-2.5" style={{ height: `${laneCount * 48 + 4}px` }}>
             {rulerTicks.map((sec) => (
               <div
                 key={`grid-${sec}`}
@@ -506,16 +572,18 @@ export function RotationTimelinePlayer({ build }: RotationTimelinePlayerProps) {
 
             {timelineItems.map(({ step, index, leftPct, widthPct, lane }) => {
               const isActive = index === activeStepIndex;
-              const stepTitle = formatTerm(step.skillName);
+              const stepTitle = step.skillName.ru;
               const iconKey = step.iconKey || step.skillId;
+              const stepAdr = clamp(Math.round(step.adrenalineStacks ?? 0), 0, 6);
+              const stepDestiny = parseDestinyState(step.destinyState);
 
               return (
                 <button
                   key={step.id}
                   type="button"
                   aria-pressed={isActive}
-                  aria-label={`Шаг ${step.order}: ${stepTitle}, начало ${step.timestampSec.toFixed(1)} сек`}
-                  title={`${step.order}. ${stepTitle} (${step.timestampSec.toFixed(1)} с)`}
+                  aria-label={`Шаг ${step.order}: ${stepTitle}, ${formatRuDec(step.timestampSec, 1)} с, Адреналин ${stepAdr} из 6, Предназначение: ${stepDestiny.fullLabel}`}
+                  title={`${step.order}. ${stepTitle} (${formatRuDec(step.timestampSec, 1)} с) — Адреналин ${stepAdr}/6, Предназначение: ${stepDestiny.fullLabel}`}
                   onClick={() => selectStep(index, true)}
                   className={`absolute flex h-11 items-center gap-1.5 overflow-hidden rounded-[var(--radius-sm)] border px-2 text-left text-xs leading-7 whitespace-nowrap transition-colors duration-200 ${
                     isActive
@@ -527,10 +595,10 @@ export function RotationTimelinePlayer({ build }: RotationTimelinePlayerProps) {
                   style={{
                     left: `${leftPct}%`,
                     width: `${widthPct}%`,
-                    top: lane === 0 ? '2px' : '52px',
+                    top: `${lane * 48 + 2}px`,
                   }}
                 >
-                  <GameIcon iconKey={iconKey} label={stepTitle} size={26} />
+                  <GameIcon iconKey={iconKey} label={stepTitle} size={24} />
                   <span className="font-tabular shrink-0 font-semibold text-[var(--color-seal)]">
                     {step.order}
                   </span>
@@ -539,7 +607,7 @@ export function RotationTimelinePlayer({ build }: RotationTimelinePlayerProps) {
               );
             })}
 
-            {/* GPU-only Playhead Cursor (100% transform: translateX) */}
+            {/* GPU-only Playhead Cursor */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 z-30 overflow-hidden"
@@ -557,31 +625,60 @@ export function RotationTimelinePlayer({ build }: RotationTimelinePlayerProps) {
         </div>
       </div>
 
-      {/* Visual Quick Step Selector Strip (authentic skill icon + step number) */}
+      {/* Step Selector Pills Strip: Skill Icon + Adrenaline (0/6..6/6) + Предназначение on EVERY pill */}
       <div className="border-t border-[var(--border-subtle)] bg-[var(--color-paper-2)] px-4 py-2.5 sm:px-5">
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Выбор шага ротации">
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Выбор шага ротации со стаками Адреналина и Предназначением"
+        >
           {sortedSteps.map((step, idx) => {
             const isActive = idx === activeStepIndex;
-            const stepTitle = formatTerm(step.skillName);
+            const stepTitle = step.skillName.ru;
             const iconKey = step.iconKey || step.skillId;
+            const stepAdr = clamp(Math.round(step.adrenalineStacks ?? 0), 0, 6);
+            const destiny = parseDestinyState(step.destinyState);
+
             return (
               <button
                 key={`pill-${step.id}`}
                 type="button"
                 aria-pressed={isActive}
-                aria-label={`Перейти к шагу ${step.order}: ${stepTitle}`}
-                title={`${step.order}. ${stepTitle}`}
+                aria-label={`Шаг ${step.order}: ${stepTitle}, Адреналин ${stepAdr} из 6, Предназначение: ${destiny.fullLabel}`}
+                title={`${step.order}. ${stepTitle} — Адреналин ${stepAdr}/6, Предназначение: ${destiny.fullLabel}`}
                 onClick={() => selectStep(idx, true)}
-                className={`font-tabular inline-flex h-11 items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 text-xs leading-7 font-medium whitespace-nowrap transition-colors duration-200 ${
+                className={`inline-flex h-11 max-w-full items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 text-xs leading-7 font-medium whitespace-nowrap transition-colors duration-200 ${
                   isActive
-                    ? 'border-[var(--accent-border-strong)] bg-[var(--color-accent)] font-semibold text-[var(--color-accent-ink)]'
+                    ? 'border-[var(--accent-border-strong)] bg-[var(--accent-muted)] text-[var(--color-ink)]'
                     : step.isKeyBurst
                       ? 'border-[var(--color-seal)] bg-[var(--color-paper)] text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
                       : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--border-strong)] hover:text-[var(--color-ink)]'
                 }`}
               >
                 <GameIcon iconKey={iconKey} label={stepTitle} size={22} />
-                <span>{step.order}</span>
+                <span className="font-tabular font-semibold text-[var(--color-ink)]">
+                  {step.order}
+                </span>
+                <span
+                  className={`font-tabular rounded-[var(--radius-xs)] border px-1.5 py-0.5 text-[11px] leading-none font-semibold ${
+                    stepAdr >= 6
+                      ? 'border-[var(--color-seal)] bg-[var(--color-paper-2)] text-[var(--color-seal)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--color-paper-2)] text-[var(--color-muted)]'
+                  }`}
+                >
+                  {stepAdr}/6
+                </span>
+                <span
+                  className={`max-w-[92px] truncate rounded-[var(--radius-xs)] border px-1.5 py-0.5 text-[11px] leading-none font-medium ${
+                    destiny.isProc
+                      ? 'border-[var(--accent-border-strong)] bg-[var(--color-accent)] text-[var(--color-accent-ink)]'
+                      : destiny.active
+                        ? 'border-[var(--accent-border)] bg-[var(--accent-subtle)] text-[var(--color-ink)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--color-paper-2)] text-[var(--color-muted)]'
+                  }`}
+                >
+                  {destiny.shortLabel}
+                </span>
               </button>
             );
           })}
@@ -591,10 +688,10 @@ export function RotationTimelinePlayer({ build }: RotationTimelinePlayerProps) {
       {/* Synchronized Active Step Inspector */}
       <div className="border-t border-[var(--color-rule)] bg-[var(--color-paper-2)] p-4 sm:p-5">
         <div className="grid gap-4 lg:grid-cols-12">
-          {/* Step Skill Identity & Note */}
-          <div className="space-y-2.5 lg:col-span-7">
+          {/* Left: Step Identity, Prominent Adrenaline 0/6..6/6 + Предназначение Bar, Tactical Note */}
+          <div className="space-y-3 lg:col-span-7">
             <div className="flex items-start gap-3">
-              <GameIcon iconKey={activeIconKey} label={activeStepTitle} size={52} />
+              <GameIcon iconKey={activeIconKey} label={activeStepTitle} size={48} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="tabular-nums rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-2 py-0.5 text-xs font-semibold text-[var(--color-seal)]">
@@ -611,7 +708,7 @@ export function RotationTimelinePlayer({ build }: RotationTimelinePlayerProps) {
                   {activeStep.isKeyBurst && (
                     <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--accent-border)] bg-[var(--accent-muted)] px-2 py-0.5 text-xs font-medium text-[var(--color-ink)]">
                       <Flame className="h-3.5 w-3.5 text-[var(--color-accent)]" aria-hidden="true" />
-                      <span>Ключевой бурст</span>
+                      <span>Ключевой удар</span>
                     </span>
                   )}
                   {activeStep.isBuffWindow && (
@@ -622,57 +719,141 @@ export function RotationTimelinePlayer({ build }: RotationTimelinePlayerProps) {
                   )}
                 </div>
 
-                <h4 className="font-display-anikka mt-1 text-xl font-semibold text-[var(--color-ink)]">
+                <h4 className="font-display-anikka mt-1 text-lg font-semibold text-[var(--color-ink)] sm:text-xl">
                   {activeStepTitle}
                 </h4>
-                {activeStepSecondary && (
-                  <p className="text-xs text-[var(--color-muted)]">{activeStepSecondary}</p>
-                )}
               </div>
             </div>
 
-            <p className="prose-measure text-sm leading-relaxed text-[var(--color-ink-2)] sm:text-base">
+            {/* Dedicated Adrenaline Stacks (0/6..6/6) & Предназначение Readout */}
+            <div className="grid gap-3 border-y border-[var(--border-subtle)] py-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[var(--color-ink-2)]">
+                    <GameIcon
+                      iconKey="adrenaline"
+                      label="Адреналин"
+                      category="engravings"
+                      size={18}
+                    />
+                    <span>Стаки Адреналина</span>
+                  </span>
+                  <span className="font-tabular font-semibold text-[var(--color-ink)]">
+                    {activeAdrenaline} / 6
+                  </span>
+                </div>
+                <div
+                  className="grid grid-cols-6 gap-1"
+                  role="img"
+                  aria-label={`Стаки Адреналина: ${activeAdrenaline} из 6`}
+                >
+                  {[1, 2, 3, 4, 5, 6].map((slot) => {
+                    const filled = slot <= activeAdrenaline;
+                    return (
+                      <div
+                        key={slot}
+                        className="h-2 rounded-[2px] border"
+                        style={{
+                          borderColor: filled ? 'var(--color-seal)' : 'var(--color-rule)',
+                          backgroundColor: filled
+                            ? activeAdrenaline >= 6
+                              ? 'var(--color-seal)'
+                              : 'var(--color-accent)'
+                            : 'var(--color-paper)',
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-ink-2)]">
+                  <GameIcon
+                    iconKey="order-sun"
+                    label="Предназначение"
+                    category="ark"
+                    size={18}
+                  />
+                  <span>Предназначение</span>
+                </span>
+                <div>
+                  <span
+                    className={`inline-flex max-w-full items-center rounded-[var(--radius-sm)] border px-2 py-0.5 text-xs font-medium ${
+                      activeDestiny.isProc
+                        ? 'border-[var(--accent-border-strong)] bg-[var(--accent-muted)] text-[var(--color-ink)]'
+                        : activeDestiny.active
+                          ? 'border-[var(--accent-border)] bg-[var(--color-paper)] text-[var(--color-ink)]'
+                          : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-muted)]'
+                    }`}
+                  >
+                    {activeDestiny.fullLabel}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <p className="prose-measure text-sm leading-relaxed text-[var(--color-ink-2)]">
               {activeStep.note}
             </p>
           </div>
 
-          {/* Timing Readout & Tactical Cues */}
+          {/* Right: Timing, Resource & Tactical Cues */}
           <div className="space-y-3 border-t border-[var(--border-subtle)] pt-3.5 lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5">
-            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2">
+            <dl className="grid grid-cols-2 gap-3">
               <div>
                 <dt className="text-xs text-[var(--color-muted)]">Метка времени</dt>
                 <dd className="font-tabular mt-0.5 text-base font-semibold text-[var(--color-ink)]">
-                  {activeStep.timestampSec.toFixed(1)} с
+                  {formatRuDec(activeStep.timestampSec, 1)} с
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-[var(--color-muted)]">Окно каста</dt>
+                <dt className="text-xs text-[var(--color-muted)]">Окно применения</dt>
                 <dd className="font-tabular mt-0.5 text-base font-semibold text-[var(--color-ink)]">
-                  {activeStep.durationSec.toFixed(1)} с
+                  {formatRuDec(activeStep.durationSec, 1)} с
                 </dd>
               </div>
-              {typeof activeStep.hypeTimeDeltaSec === 'number' && activeStep.hypeTimeDeltaSec !== 0 && (
-                <div className="col-span-2 sm:col-span-1 lg:col-span-2">
-                  <dt className="text-xs text-[var(--color-muted)]">Бюджет Хайпа 3</dt>
-                  <dd
-                    className="font-tabular mt-0.5 text-base font-semibold"
-                    style={{
-                      color:
-                        activeStep.hypeTimeDeltaSec > 0
-                          ? 'var(--status-success)'
-                          : 'var(--color-accent)',
-                    }}
-                  >
-                    {activeStep.hypeTimeDeltaSec > 0
-                      ? `+${activeStep.hypeTimeDeltaSec} с`
-                      : `−${Math.abs(activeStep.hypeTimeDeltaSec)} с`}
+              {build.spec === 'rs' &&
+                (typeof activeStep.hypeBudgetSec === 'number' ||
+                  (typeof activeStep.hypeTimeDeltaSec === 'number' &&
+                    activeStep.hypeTimeDeltaSec !== 0)) && (
+                  <div className="col-span-2">
+                    <dt className="text-xs text-[var(--color-muted)]">Бюджет 3-й ступени Силы</dt>
+                    <dd className="font-tabular mt-0.5 flex flex-wrap items-baseline gap-2 text-base font-semibold text-[var(--color-ink)]">
+                      {typeof activeStep.hypeBudgetSec === 'number' && (
+                        <span>{formatRuDec(activeStep.hypeBudgetSec, 1)} с</span>
+                      )}
+                      {typeof activeStep.hypeTimeDeltaSec === 'number' &&
+                        activeStep.hypeTimeDeltaSec !== 0 && (
+                          <span
+                            className="text-sm"
+                            style={{
+                              color:
+                                activeStep.hypeTimeDeltaSec > 0
+                                  ? 'var(--status-success)'
+                                  : 'var(--color-accent)',
+                            }}
+                          >
+                            {activeStep.hypeTimeDeltaSec > 0
+                              ? `+${activeStep.hypeTimeDeltaSec} с`
+                              : `−${Math.abs(activeStep.hypeTimeDeltaSec)} с`}
+                          </span>
+                        )}
+                    </dd>
+                  </div>
+                )}
+              {build.spec === 'eo' && typeof activeStep.shenValue === 'number' && (
+                <div className="col-span-2">
+                  <dt className="text-xs text-[var(--color-muted)]">Энергия шэнь</dt>
+                  <dd className="font-tabular mt-0.5 text-base font-semibold text-[var(--color-accent)]">
+                    {formatRuInt(activeStep.shenValue)} / 30 000
                   </dd>
                 </div>
               )}
             </dl>
 
             {activeStep.cancelHint && (
-              <div className="flex items-start gap-2 border-l-2 border-[var(--color-seal)] bg-[var(--color-paper)] py-2 pr-3 pl-2.5 text-xs text-[var(--color-ink-2)] sm:text-sm">
+              <div className="flex items-start gap-2 border-l-2 border-[var(--color-seal)] bg-[var(--color-paper)] py-2 pr-3 pl-2.5 text-xs text-[var(--color-ink-2)]">
                 <Zap className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-seal)]" aria-hidden="true" />
                 <div>
                   <strong className="font-semibold text-[var(--color-ink)]">Отмена: </strong>
@@ -682,11 +863,14 @@ export function RotationTimelinePlayer({ build }: RotationTimelinePlayerProps) {
             )}
 
             {activeScenario.coreDifferences && (
-              <div className="flex items-start gap-2 border-l-2 border-[var(--color-accent)] bg-[var(--color-paper)] py-2 pr-3 pl-2.5 text-xs text-[var(--color-ink-2)] sm:text-sm">
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-accent)]" aria-hidden="true" />
+              <div className="flex items-start gap-2 border-l-2 border-[var(--color-accent)] bg-[var(--color-paper)] py-2 pr-3 pl-2.5 text-xs text-[var(--color-ink-2)]">
+                <Info
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-accent)]"
+                  aria-hidden="true"
+                />
                 <div>
                   <strong className="font-semibold text-[var(--color-ink)]">
-                    Ядра 111, 222 и 333:{' '}
+                    Отличия ядер 111, 222 и 333:{' '}
                   </strong>
                   {activeScenario.coreDifferences}
                 </div>

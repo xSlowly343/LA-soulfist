@@ -21,16 +21,16 @@ type TipFilterId = 'all' | RaidTipCategory;
 
 const TIP_CATEGORIES: readonly { id: TipFilterId; label: string }[] = [
   { id: 'all', label: 'Все' },
-  { id: 'hype-management', label: 'Хайп и Шэнь' },
-  { id: 'burst-windows', label: 'Окна бурста' },
+  { id: 'hype-management', label: 'Сила и шэнь' },
+  { id: 'burst-windows', label: 'Окна урона' },
   { id: 'stagger-destruction', label: 'Изнурение' },
   { id: 'counters-survival', label: 'Выживание' },
   { id: 'common-mistakes', label: 'Ошибки' },
 ] as const;
 
 const CATEGORY_LABEL_MAP: Record<RaidTipCategory, string> = {
-  'hype-management': 'Хайп и Шэнь',
-  'burst-windows': 'Окна бурста',
+  'hype-management': 'Сила и шэнь',
+  'burst-windows': 'Окна урона',
   'stagger-destruction': 'Изнурение',
   'counters-survival': 'Выживание',
   'common-mistakes': 'Ошибки',
@@ -89,20 +89,20 @@ export function RaidTipsSection({ tips, spec, core }: RaidTipsSectionProps) {
     <section
       id="raid-tips"
       aria-labelledby="raid-tips-heading"
-      className="mx-auto max-w-[1360px] px-4 pt-10 pb-14 sm:px-6 sm:pt-12 sm:pb-16"
+      className="mx-auto max-w-[1360px] px-4 pt-6 pb-10 sm:px-6 sm:pt-8 sm:pb-12"
     >
-      <div className="anikka-divider mb-8" aria-hidden="true" />
+      <div className="anikka-divider mb-6" aria-hidden="true" />
 
-      <div className="mb-5 flex flex-col gap-3.5">
-        <div className="max-w-[720px]">
+      <div className="mb-4 flex flex-col gap-3">
+        <div className="flex flex-col gap-1 md:flex-row md:items-baseline md:justify-between md:gap-6">
           <h2
             id="raid-tips-heading"
             className="font-display-anikka text-[1.75rem] font-semibold leading-[1.12] text-[var(--color-ink)] sm:text-[2.125rem] lg:text-[2.5rem]"
           >
-            Рейдовые советы: Казерос Акт IV и Финал
+            Рейдовые советы: Казерос, Акт 4 и Финал
           </h2>
-          <p className="prose-measure mt-2 text-sm leading-relaxed text-[var(--color-ink-2)] sm:text-base">
-            Практические правила и разбор ошибок для стойки {specTitle} (ядра {core}).
+          <p className="text-xs text-[var(--color-muted)] md:shrink-0">
+            {specTitle}, ядра {core}
           </p>
         </div>
 
@@ -120,7 +120,7 @@ export function RaidTipsSection({ tips, spec, core }: RaidTipsSectionProps) {
                 type="button"
                 onClick={() => setActiveCategory(category.id)}
                 aria-pressed={isSelected}
-                className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border px-3 py-1.5 text-xs font-medium leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px ${
+                className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border px-3 py-1 text-xs font-medium leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px ${
                   isSelected
                     ? 'border-[var(--accent-border-strong)] bg-[var(--color-accent)] text-[var(--color-accent-ink)]'
                     : 'border-[var(--color-rule)] bg-[var(--color-paper-2)] text-[var(--color-ink-2)] hover:border-[var(--accent-border)] hover:text-[var(--color-ink)]'
@@ -142,7 +142,7 @@ export function RaidTipsSection({ tips, spec, core }: RaidTipsSectionProps) {
 
       {/* Empty filter state */}
       {filteredTips.length === 0 ? (
-        <div className="anikka-panel flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="anikka-panel flex flex-col items-start gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div className="flex items-start gap-2.5">
             <Info
               className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-seal)]"
@@ -150,7 +150,7 @@ export function RaidTipsSection({ tips, spec, core }: RaidTipsSectionProps) {
             />
             <div>
               <p className="text-sm font-semibold text-[var(--color-ink)]">
-                В этой категории нет специфичных заметок для текущей сборки
+                В этой категории нет отдельных заметок для текущей сборки
               </p>
               <p className="mt-0.5 text-xs text-[var(--color-ink-2)]">
                 Сбросьте фильтр, чтобы открыть весь список рекомендаций.
@@ -167,7 +167,7 @@ export function RaidTipsSection({ tips, spec, core }: RaidTipsSectionProps) {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
           {filteredTips.map((tip) => {
             const severity = SEVERITY_META[tip.severity];
             const SeverityIcon = severity.Icon;
@@ -175,10 +175,10 @@ export function RaidTipsSection({ tips, spec, core }: RaidTipsSectionProps) {
             return (
               <article
                 key={tip.id}
-                className="anikka-panel flex flex-col justify-between p-4 sm:p-5"
+                className="anikka-panel flex flex-col justify-between p-4"
               >
                 <div>
-                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <span
                       className="inline-flex items-center gap-1.5 text-xs font-semibold"
                       style={{ color: severity.colorVar }}
@@ -199,16 +199,16 @@ export function RaidTipsSection({ tips, spec, core }: RaidTipsSectionProps) {
                     </div>
                   </div>
 
-                  <h3 className="font-display-anikka text-xl font-semibold leading-snug text-[var(--color-ink)]">
+                  <h3 className="font-display-anikka text-lg font-semibold leading-snug text-[var(--color-ink)] sm:text-xl">
                     {tip.title}
                   </h3>
 
-                  <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-ink-2)]">
+                  <p className="mt-1 text-sm leading-relaxed text-[var(--color-ink-2)]">
                     {tip.summary}
                   </p>
 
                   {tip.details.length > 0 && (
-                    <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-[var(--color-ink-2)]">
+                    <ul className="mt-2 space-y-1 text-xs leading-relaxed text-[var(--color-ink-2)]">
                       {tip.details.map((line) => (
                         <li key={line} className="flex items-start gap-1.5">
                           <ChevronRight
@@ -223,9 +223,9 @@ export function RaidTipsSection({ tips, spec, core }: RaidTipsSectionProps) {
                 </div>
 
                 {(tip.doAction || tip.dontAction) && (
-                  <div className="mt-3.5 space-y-2 border-t border-[var(--border-subtle)] pt-3 text-xs leading-relaxed">
+                  <div className="mt-3 space-y-1.5 border-t border-[var(--border-subtle)] pt-2.5 text-xs leading-relaxed">
                     {tip.doAction && (
-                      <div className="flex items-start gap-2 rounded-[var(--radius-xs)] border-l-2 border-[var(--status-success)] bg-[var(--color-paper)] px-3 py-2">
+                      <div className="flex items-start gap-2 rounded-[var(--radius-xs)] border-l-2 border-[var(--status-success)] bg-[var(--color-paper)] px-2.5 py-1.5">
                         <CheckCircle2
                           className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--status-success)]"
                           aria-hidden="true"
@@ -240,7 +240,7 @@ export function RaidTipsSection({ tips, spec, core }: RaidTipsSectionProps) {
                     )}
 
                     {tip.dontAction && (
-                      <div className="flex items-start gap-2 rounded-[var(--radius-xs)] border-l-2 border-[var(--status-danger)] bg-[var(--color-paper)] px-3 py-2">
+                      <div className="flex items-start gap-2 rounded-[var(--radius-xs)] border-l-2 border-[var(--status-danger)] bg-[var(--color-paper)] px-2.5 py-1.5">
                         <XCircle
                           className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--status-danger)]"
                           aria-hidden="true"

@@ -55,7 +55,7 @@ export default function App() {
 
   // Keep document title synchronized with active spec & core (111 / 222 / 333)
   useEffect(() => {
-    document.title = `Ки-мастер (${specProfile.name.ru}, Ядра ${core}) — Lost Ark RU`;
+    document.title = `Ки-мастер (${specProfile.name.ru}, ядра ${core}) — руководство`;
   }, [specProfile.name.ru, core]);
 
   // Track currently visible guide section for sticky navbar indicator
@@ -142,13 +142,13 @@ export default function App() {
           animate={{ opacity: 1 }}
           transition={{ duration: 0.2, ease: EASE_ANIKKA }}
         >
-          {/* 2. Flagship Mokitoki-Inspired Unified Full-Build Sheet */}
+          {/* 2. Flagship Unified Full-Build Sheet */}
           <section
             id="skills"
             aria-labelledby="build-sheet-heading"
-            className="mx-auto max-w-[1360px] px-4 pt-6 pb-10 sm:px-6 sm:pt-7 sm:pb-12"
+            className="mx-auto max-w-[1360px] px-4 pt-5 pb-8 sm:px-6 sm:pt-6 sm:pb-10"
           >
-            <div className="mb-4 flex flex-col gap-1 md:flex-row md:items-baseline md:justify-between md:gap-6">
+            <div className="mb-3.5 flex flex-col gap-1 md:flex-row md:items-baseline md:justify-between md:gap-6">
               <h2
                 id="build-sheet-heading"
                 className="font-display-anikka text-2xl font-semibold leading-[1.12] text-[var(--color-ink)] sm:text-3xl lg:text-[2.5rem]"
@@ -161,14 +161,14 @@ export default function App() {
             </div>
 
             {activeBuild.overview && (
-              <p className="prose-measure mb-5 text-sm leading-relaxed text-[var(--color-ink-2)]">
+              <p className="prose-measure mb-4 text-sm leading-relaxed text-[var(--color-ink-2)]">
                 {activeBuild.overview}
               </p>
             )}
 
             {/* Asymmetric 2-Column Full-Build Dashboard (~62% Left / ~38% Right) */}
-            <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)]">
-              {/* LEFT COLUMN (~62%): Stats + Engravings, 2x4 Skills + Inline Gems, 11 T4 Gems w/ Skill Icons */}
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)]">
+              {/* LEFT COLUMN (~62%): Stats + Engravings, 2x4 Skills + Inline Gems, 11 T4 Gems */}
               <div className="min-w-0 space-y-4">
                 <SectionErrorBoundary sectionName="Характеристики и гравировки">
                   <StatsEngravingsSection
@@ -182,7 +182,7 @@ export default function App() {
                 </SectionErrorBoundary>
               </div>
 
-              {/* RIGHT COLUMN (~38%): Compact Ark Passive + Compact Ark Grid stacked cleanly */}
+              {/* RIGHT COLUMN (~38%): Compact Ark Passive + Compact Ark Grid */}
               <div className="min-w-0 space-y-4">
                 <SectionErrorBoundary sectionName="Система А.Р.К.">
                   <ArkPassiveSection
@@ -226,7 +226,7 @@ export default function App() {
           </SectionErrorBoundary>
 
           {/* 5. Compact Breakpoint Calculator */}
-          <SectionErrorBoundary sectionName="Калькулятор брейкпоинтов">
+          <SectionErrorBoundary sectionName="Калькулятор характеристик и откатов">
             <RevealSection>
               <BreakpointCalculator specProfile={specProfile} build={activeBuild} />
             </RevealSection>

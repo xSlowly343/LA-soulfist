@@ -10,9 +10,9 @@ export interface HypeRotationSimulatorProps {
 }
 
 /**
- * Compact minimalist module for Lost Ark RU Soulfist (post-Sept 16, 2026 rework):
- * - `#hype`: Spec-reactive Identity Simulator (RS 200s Hype 3 Budget vs SA Shen Gauge & 3 Z-Finishers)
- * - `#rotations`: Step-by-step Interactive Rotation Timeline Player with synchronized inspector
+ * Компактный модуль механик и ротаций Ки-мастера:
+ * - `#hype`: симулятор 3-й ступени Силы и Усталости либо шкалы энергии шэнь (30 000)
+ * - `#rotation-timeline`: пошаговая шкала ротации со стаками Адреналина и Предназначением
  */
 export function HypeRotationSimulator({ specProfile, build }: HypeRotationSimulatorProps) {
   const isRs = build.spec === 'rs';
@@ -21,38 +21,38 @@ export function HypeRotationSimulator({ specProfile, build }: HypeRotationSimula
     <section
       id="rotations"
       aria-labelledby="rotations-heading"
-      className="mx-auto max-w-[1360px] px-4 py-[var(--space-xl)] sm:px-6"
+      className="mx-auto max-w-[1360px] px-4 py-[var(--space-lg)] sm:px-6"
     >
-      <div className="anikka-divider mb-7" aria-hidden="true" />
+      <div className="anikka-divider mb-6" aria-hidden="true" />
 
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h2
             id="rotations-heading"
             className="font-display-anikka text-[1.75rem] font-semibold leading-[1.12] text-[var(--color-ink)] sm:text-[2.125rem] lg:text-[2.5rem]"
           >
-            {isRs ? 'Ступени Силы и ротации' : 'Энергия шэнь и ротации'}
+            {isRs ? 'Ступень Силы и ротации' : 'Энергия шэнь и ротации'}
           </h2>
-          <p className="prose-measure mt-1.5 text-sm leading-relaxed text-[var(--color-ink-2)] sm:text-base">
+          <p className="prose-measure mt-1 text-sm leading-relaxed text-[var(--color-ink-2)]">
             {isRs
-              ? 'Динамический 200-секундный бюджет 3-й ступени Силы, сокращение Усталости и таймлайн кастов.'
-              : 'Набор энергии шэнь без затрат ки, серия ударов Отрешения (Z) и таймлайн кастов.'}
+              ? 'Бюджет 3-й ступени Силы (200 с), восстановление Усталости от Мастерства и пошаговая ротация.'
+              : 'Шкала энергии шэнь на 30 000, три удара Отрешения и пошаговая ротация со стаками Адреналина.'}
           </p>
         </div>
 
         <span className="tabular-nums inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-3 py-1.5 text-xs font-medium text-[var(--color-ink)]">
           <GameIcon
             iconKey={isRs ? 'hype-3' : 'supreme-godfist'}
-            label={isRs ? '3-я ступень Силы' : 'Венец отступника'}
+            label={isRs ? 'Воплощение Силы' : 'Путь Отрешения'}
             size={20}
           />
           <span>
-            {isRs ? 'RS' : 'SA'} Ядра {build.core}
+            {isRs ? 'Воплощение Силы' : 'Путь Отрешения'}, ядра {build.core}
           </span>
         </span>
       </div>
 
-      <div className="space-y-6">
+      <div className="space-y-5">
         <div id="hype" className="scroll-mt-24">
           {isRs ? (
             <RsHypeSimulator specProfile={specProfile} build={build} />
