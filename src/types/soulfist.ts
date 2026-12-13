@@ -5,7 +5,7 @@
 
 export type SpecId = 'rs' | 'eo';
 
-export type CoreId = 'base' | '111' | '222' | '333';
+export type CoreId = '111' | '222' | '333';
 
 export type GuideSectionId =
   | 'overview'
@@ -85,12 +85,15 @@ export type GemPriority = 'core' | 'high' | 'medium' | 'flex';
 export interface GemEntry {
   skillId: string;
   skillName: LocalizedName;
+  /** Verified skill icon key in `public/icons/manifest.json` (`skills` category) */
+  skillIconKey: string;
   type: GemType;
   priority: GemPriority;
   /** Recommended T4 gem level (e.g. 8, 9, 10) */
   recommendedLevel?: number;
   /** Cooldown sync or DPS weight explanation in RU */
   breakpointNote?: string;
+  /** T4 Doomfire/Blazing gem icon key (e.g. "t4-dmg-10", "t4-cd-10") */
   iconKey?: string;
 }
 
@@ -249,7 +252,7 @@ export interface ArkGridBuild {
   coreId: CoreId;
   title: LocalizedName;
   subtitle: string;
-  /** Sun / Moon / Star Order cores (empty array for 'base' pre-core build) */
+  /** Sun / Moon / Star Order cores composing 111 / 222 / 333 builds */
   orderCores: ArkGridCore[];
   /** Recommended Chaos cores / Astrogem priorities */
   chaosCores: ArkGridCore[];

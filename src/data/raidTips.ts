@@ -37,7 +37,7 @@ export const RAID_TIPS: RaidTip[] = [
     id: 'tip-sa-air-precast',
     category: 'hype-management',
     specs: ['eo'],
-    cores: ['base', '111', '222', '333'],
+    cores: ['111', '222', '333'],
     severity: 'advanced',
     title: 'Прекаст Обычных умений в воздух на неуязвимости босса',
     summary:
@@ -137,7 +137,7 @@ export const RAID_TIPS: RaidTip[] = [
     id: 'tip-sa-diamond-tough-tank',
     category: 'counters-survival',
     specs: ['eo'],
-    cores: ['base', '111', '222', '333'],
+    cores: ['111', '222', '333'],
     severity: 'advanced',
     title: 'Танкование паттернов «Несокрушимостью» (-50% DR) и анти-контролем',
     summary:

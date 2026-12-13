@@ -11,14 +11,13 @@ import type { CoreId, IconManifest, LocalizedName, SpecId } from '@/types/soulfi
 import { loadIconManifest } from '@/utils/assetPath';
 
 const VALID_SPECS: readonly SpecId[] = ['rs', 'eo'] as const;
-const VALID_CORES: readonly CoreId[] = ['base', '111', '222', '333'] as const;
+const VALID_CORES: readonly CoreId[] = ['111', '222', '333'] as const;
 const STORAGE_EN_KEY = 'la-soulfist:show-en-terms';
 
 export const CORE_OPTIONS: readonly { id: CoreId; label: string; shortLabel: string }[] = [
-  { id: 'base', label: 'База (Т4 до ядер)', shortLabel: 'База' },
-  { id: '111', label: 'Ядра 111', shortLabel: '111' },
-  { id: '222', label: 'Ядра 222', shortLabel: '222' },
-  { id: '333', label: 'Ядра 333', shortLabel: '333' },
+  { id: '111', label: '111', shortLabel: '111' },
+  { id: '222', label: '222', shortLabel: '222' },
+  { id: '333', label: '333', shortLabel: '333' },
 ] as const;
 
 export const SPEC_LABELS: Record<SpecId, LocalizedName> = {
@@ -54,7 +53,7 @@ interface ParsedRouteState {
 
 /**
  * Parses URL hash & search params so direct shareable links work seamlessly:
- * - `#rs-111`, `#eo-333`, `#rs-base`, `#eo`
+ * - `#rs-111`, `#eo-333`, `#eo` (legacy `#rs-base` / `?core=base` safely fallback to `111`)
  * - `#rs-111/rotations`
  * - `?spec=eo&core=222&en=1`
  */
@@ -85,10 +84,18 @@ function parseUrlState(): ParsedRouteState {
       const matchedSpec = buildMatch[1];
       const matchedCore = buildMatch[2];
       if (isSpecId(matchedSpec)) spec = matchedSpec;
-      if (isCoreId(matchedCore)) core = matchedCore;
+      if (isCoreId(matchedCore)) {
+        core = matchedCore;
+      } else if (matchedCore === 'base') {
+        core = '111';
+      }
       if (sectionPart) section = sectionPart;
     } else if (isCoreId(buildPart)) {
       core = buildPart;
+      if (sectionPart) section = sectionPart;
+    } else if (buildPart === 'base') {
+      core = '111';
+      if (sectionPart) section = sectionPart;
     } else {
       // Standard in-page section anchor like `#calculator`
       section = rawHash;
@@ -184,11 +191,15 @@ export function GuideProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Ensure initial URL reflects active state when opened with query params or empty hash
+  // Ensure initial URL reflects active state when opened with query params, legacy `#*-base`, or empty hash
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const currentHash = window.location.hash.replace(/^#/, '');
-    if (!currentHash || /^(rs|eo)(?:[-_](base|111|222|333))?(\/.*)?$/i.test(currentHash)) {
+    if (
+      !currentHash ||
+      /^(rs|eo)(?:[-_](base|111|222|333))?(\/.*)?$/i.test(currentHash) ||
+      /^base(\/.*)?$/i.test(currentHash)
+    ) {
       syncUrlHash(spec, core);
     }
   }, [spec, core, syncUrlHash]);

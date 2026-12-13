@@ -32,10 +32,11 @@ const VARIANT_ACCENT_VAR: Record<ArkIconVariant, string> = {
 };
 
 function renderGeometricEmblem(variant: ArkIconVariant, strokeColor: string) {
+  const glyphClass = 'h-[66%] w-[66%]';
   switch (variant) {
     case 'sun':
       return (
-        <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none" aria-hidden="true">
+        <svg viewBox="0 0 32 32" className={glyphClass} fill="none" aria-hidden="true">
           <circle cx="16" cy="16" r="5.5" stroke={strokeColor} strokeWidth="1.75" />
           <path
             d="M16 4V8M16 24V28M4 16H8M24 16H28M7.5 7.5L10.3 10.3M21.7 21.7L24.5 24.5M24.5 7.5L21.7 10.3M10.3 21.7L7.5 24.5"
@@ -47,7 +48,7 @@ function renderGeometricEmblem(variant: ArkIconVariant, strokeColor: string) {
       );
     case 'moon':
       return (
-        <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none" aria-hidden="true">
+        <svg viewBox="0 0 32 32" className={glyphClass} fill="none" aria-hidden="true">
           <path
             d="M21.8 19.6A8.5 8.5 0 0 1 12.4 10.2A8.5 8.5 0 1 0 21.8 19.6Z"
             stroke={strokeColor}
@@ -59,7 +60,7 @@ function renderGeometricEmblem(variant: ArkIconVariant, strokeColor: string) {
       );
     case 'star':
       return (
-        <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none" aria-hidden="true">
+        <svg viewBox="0 0 32 32" className={glyphClass} fill="none" aria-hidden="true">
           <path
             d="M16 4.5L18.9 13.1L27.5 16L18.9 18.9L16 27.5L13.1 18.9L4.5 16L13.1 13.1L16 4.5Z"
             stroke={strokeColor}
@@ -70,7 +71,7 @@ function renderGeometricEmblem(variant: ArkIconVariant, strokeColor: string) {
       );
     case 'chaos':
       return (
-        <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none" aria-hidden="true">
+        <svg viewBox="0 0 32 32" className={glyphClass} fill="none" aria-hidden="true">
           <polygon
             points="16,4 27,16 16,28 5,16"
             stroke={strokeColor}
@@ -87,7 +88,7 @@ function renderGeometricEmblem(variant: ArkIconVariant, strokeColor: string) {
       );
     case 'evolution':
       return (
-        <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none" aria-hidden="true">
+        <svg viewBox="0 0 32 32" className={glyphClass} fill="none" aria-hidden="true">
           <polygon
             points="16,4 26.4,10 26.4,22 16,28 5.6,22 5.6,10"
             stroke={strokeColor}
@@ -99,7 +100,7 @@ function renderGeometricEmblem(variant: ArkIconVariant, strokeColor: string) {
       );
     case 'enlightenment':
       return (
-        <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none" aria-hidden="true">
+        <svg viewBox="0 0 32 32" className={glyphClass} fill="none" aria-hidden="true">
           <circle cx="16" cy="16" r="9.5" stroke={strokeColor} strokeWidth="1.65" />
           <path
             d="M16 7.5L21 16L16 24.5L11 16L16 7.5Z"
@@ -111,7 +112,7 @@ function renderGeometricEmblem(variant: ArkIconVariant, strokeColor: string) {
       );
     case 'leap':
       return (
-        <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none" aria-hidden="true">
+        <svg viewBox="0 0 32 32" className={glyphClass} fill="none" aria-hidden="true">
           <path
             d="M16 5L26 24H6L16 5Z"
             stroke={strokeColor}
@@ -135,7 +136,7 @@ export function ArkIcon({
   iconKey,
   fallbackLabel,
   variant = 'generic',
-  size = 44,
+  size = 32,
   className = '',
 }: ArkIconProps) {
   const { iconManifest } = useGuide();
@@ -147,17 +148,18 @@ export function ArkIcon({
   }, [resolvedUrl]);
 
   const accentVar = VARIANT_ACCENT_VAR[variant];
+  const radiusClass = size <= 28 ? 'rounded-[var(--radius-xs)]' : 'rounded-[var(--radius-sm)]';
   const frameStyle = {
     width: `${size}px`,
     height: `${size}px`,
     backgroundColor: `color-mix(in oklch, ${accentVar} 12%, var(--color-paper-3))`,
-    borderColor: `color-mix(in oklch, ${accentVar} 40%, var(--color-rule))`,
+    borderColor: `color-mix(in oklch, ${accentVar} 38%, var(--color-rule))`,
   };
 
   if (resolvedUrl && !hasError) {
     return (
       <span
-        className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-sm)] border ${className}`}
+        className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden border ${radiusClass} ${className}`}
         style={frameStyle}
         aria-hidden="true"
       >
@@ -180,13 +182,13 @@ export function ArkIcon({
 
   return (
     <span
-      className={`relative inline-flex shrink-0 items-center justify-center rounded-[var(--radius-sm)] border ${className}`}
+      className={`relative inline-flex shrink-0 items-center justify-center border ${radiusClass} ${className}`}
       style={frameStyle}
       aria-hidden="true"
     >
       {emblem ?? (
         <span
-          className="text-xs font-semibold"
+          className={size <= 28 ? 'text-[10px] font-semibold' : 'text-xs font-semibold'}
           style={{ color: accentVar || fallback.textColor }}
         >
           {fallback.initials}

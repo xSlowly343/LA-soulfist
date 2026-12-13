@@ -100,7 +100,6 @@ async function waitForStableApp(page: Page): Promise<void> {
  */
 async function revealAndLoadAllImages(page: Page): Promise<void> {
   await page.evaluate(async () => {
-    // Force all lazy images to eager so below-the-fold icons decode deterministically
     for (const img of Array.from(document.images)) {
       if (img.loading === 'lazy') {
         img.loading = 'eager';
@@ -151,14 +150,16 @@ async function openIsolatedContext(
   return { context, page, collectors };
 }
 
-test.describe('Lost Ark RU Soulfist Interactive Raid Guide — E2E & Hallmark Verification', () => {
-  test('1. Zero broken images (art + all icons) and zero NaN across RS and SA builds', async ({
+test.describe('Lost Ark RU Soulfist v2 Minimalist Full-Build Sheet — E2E & Hallmark Verification', () => {
+  test('1. All 6 builds: zero broken images, zero NaN, and ALL 11 T4 Gems render loaded skill + gem icons', async ({
     browser,
   }) => {
     const buildsToAudit = [
       { hash: '#rs-111', expectedSpec: 'rs' },
+      { hash: '#rs-222', expectedSpec: 'rs' },
       { hash: '#rs-333', expectedSpec: 'rs' },
       { hash: '#eo-111', expectedSpec: 'eo' },
+      { hash: '#eo-222', expectedSpec: 'eo' },
       { hash: '#eo-333', expectedSpec: 'eo' },
     ] as const;
 
@@ -174,13 +175,6 @@ test.describe('Lost Ark RU Soulfist Interactive Raid Guide — E2E & Hallmark Ve
         await waitForStableApp(page);
         await revealAndLoadAllImages(page);
 
-        // Also visit all 3 Ark Passive branches so every branch's Ark icons load & get audited
-        const arkSection = page.locator('#ark-passive');
-        for (const branchLabel of ['Экспансия', 'Становление', 'Прогресс']) {
-          await arkSection.getByRole('tab', { name: new RegExp(branchLabel) }).click();
-          await revealAndLoadAllImages(page);
-        }
-
         const audit = await page.evaluate(() => {
           const imgs = Array.from(document.images);
           const broken = imgs
@@ -195,6 +189,30 @@ test.describe('Lost Ark RU Soulfist Interactive Raid Guide — E2E & Hallmark Ve
           const hasNaN = /\bNaN\b/.test(bodyText);
           const hasInfinity = /\bInfinity\b/.test(bodyText);
 
+          // Critical Skill-Icon check on ALL 11 Gem tiles inside "Самоцветы Т4"
+          const gemsHeading = Array.from(document.querySelectorAll('#skills h3')).find(
+            (h) => h.textContent?.trim() === 'Самоцветы Т4',
+          );
+          const gemsPanel = gemsHeading?.closest('.anikka-panel');
+          const gemTiles = gemsPanel
+            ? Array.from(gemsPanel.querySelectorAll('[role="button"][aria-expanded]'))
+            : [];
+
+          const gemTileChecks = gemTiles.map((tile, idx) => {
+            const skillImg = tile.querySelector<HTMLImageElement>('img[src*="icons/skills/"]');
+            const gemImg = tile.querySelector<HTMLImageElement>('img[src*="icons/gems/"]');
+            return {
+              index: idx,
+              text: tile.textContent?.trim().slice(0, 60) ?? '',
+              hasLoadedSkillIcon: Boolean(
+                skillImg && skillImg.complete && skillImg.naturalWidth > 0,
+              ),
+              skillSrc: skillImg?.getAttribute('src') ?? null,
+              hasLoadedGemBadge: Boolean(gemImg && gemImg.complete && gemImg.naturalWidth > 0),
+              gemSrc: gemImg?.getAttribute('src') ?? null,
+            };
+          });
+
           return {
             totalImages: imgs.length,
             broken,
@@ -203,18 +221,34 @@ test.describe('Lost Ark RU Soulfist Interactive Raid Guide — E2E & Hallmark Ve
             hasStanceEo,
             hasNaN,
             hasInfinity,
+            gemTileCount: gemTiles.length,
+            gemTileChecks,
           };
         });
 
-        expect(audit.totalImages, `[${item.hash}] should render full icon set`).toBeGreaterThanOrEqual(
-          25,
-        );
+        expect(
+          audit.totalImages,
+          `[${item.hash}] should render full art + icon set`,
+        ).toBeGreaterThanOrEqual(45);
         expect(audit.hasHeroArt, `[${item.hash}] hero key art missing`).toBe(true);
         expect(audit.hasStanceRs, `[${item.hash}] RS stance banner missing`).toBe(true);
         expect(audit.hasStanceEo, `[${item.hash}] EO/SA stance banner missing`).toBe(true);
         expect(audit.broken, `[${item.hash}] broken images detected`).toEqual([]);
         expect(audit.hasNaN, `[${item.hash}] NaN found in rendered DOM`).toBe(false);
         expect(audit.hasInfinity, `[${item.hash}] Infinity found in rendered DOM`).toBe(false);
+
+        // Assert ALL 11 gem tiles pair a loaded skill icon + loaded T4 gem badge
+        expect(audit.gemTileCount, `[${item.hash}] must render 11 T4 gem tiles`).toBe(11);
+        for (const tile of audit.gemTileChecks) {
+          expect(
+            tile.hasLoadedSkillIcon,
+            `[${item.hash}] Gem tile #${tile.index} ("${tile.text}") missing loaded icons/skills/ image (got ${tile.skillSrc})`,
+          ).toBe(true);
+          expect(
+            tile.hasLoadedGemBadge,
+            `[${item.hash}] Gem tile #${tile.index} ("${tile.text}") missing loaded icons/gems/ badge (got ${tile.gemSrc})`,
+          ).toBe(true);
+        }
 
         collectors.assertClean(item.hash);
       } finally {
@@ -223,7 +257,585 @@ test.describe('Lost Ark RU Soulfist Interactive Raid Guide — E2E & Hallmark Ve
     }
   });
 
-  test('2. Zero horizontal overflow & layout checks across 320/375/768/1280/1440/1920px in RS and SA', async ({
+  test('2. Strictly 111 / 222 / 333 (zero "База"), legacy #rs-base/#eo-base redirect, RU/RU+EN & Glossary', async ({
+    browser,
+  }) => {
+    // 2a. Visiting legacy #rs-base normalizes cleanly to #rs-111
+    const legacyRs = await openIsolatedContext(browser, { width: 1280, height: 800 });
+    try {
+      await legacyRs.page.goto(`${BASE_URL}/#rs-base`, { waitUntil: 'networkidle' });
+      await waitForStableApp(legacyRs.page);
+      await expect(legacyRs.page.locator('html')).toHaveAttribute('data-spec', 'rs');
+      await expect.poll(() => new URL(legacyRs.page.url()).hash).toBe('#rs-111');
+      await expect(legacyRs.page).toHaveTitle(/Воплощение Силы.*Ядра 111/);
+      legacyRs.collectors.assertClean('legacy-rs-base');
+    } finally {
+      await legacyRs.context.close();
+    }
+
+    // 2b. Visiting legacy #eo-base normalizes cleanly to #eo-111
+    const legacyEo = await openIsolatedContext(browser, { width: 1280, height: 800 });
+    try {
+      await legacyEo.page.goto(`${BASE_URL}/#eo-base`, { waitUntil: 'networkidle' });
+      await waitForStableApp(legacyEo.page);
+      await expect(legacyEo.page.locator('html')).toHaveAttribute('data-spec', 'eo');
+      await expect.poll(() => new URL(legacyEo.page.url()).hash).toBe('#eo-111');
+      await expect(legacyEo.page).toHaveTitle(/Путь Отрешения.*Ядра 111/);
+      legacyEo.collectors.assertClean('legacy-eo-base');
+    } finally {
+      await legacyEo.context.close();
+    }
+
+    // 2c. Main interactive flow: strictly 111/222/333 everywhere, zero "База", RU/EN toggle, Glossary
+    const { context, page, collectors } = await openIsolatedContext(browser, {
+      width: 1280,
+      height: 800,
+    });
+    try {
+      await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+      await waitForStableApp(page);
+
+      // Default is #rs-111
+      await expect(page.locator('html')).toHaveAttribute('data-spec', 'rs');
+      await expect.poll(() => new URL(page.url()).hash).toBe('#rs-111');
+
+      // Core switcher has strictly 3 tabs: 111, 222, 333 (NO "База")
+      const coreTablist = page.getByRole('tablist', {
+        name: 'Выбор набора ядер Созвездий А.Р.К.',
+      });
+      await expect(coreTablist.getByRole('tab')).toHaveCount(3);
+      await expect(coreTablist.getByRole('tab')).toHaveText(['111', '222', '333']);
+
+      // Assert NO "База" button/tab exists in Hero, CoreSwitcher, Matrix, or Footer
+      await expect(page.locator('#overview').getByRole('tab', { name: /База/i })).toHaveCount(0);
+      await expect(page.locator('#overview').getByRole('button', { name: /База/i })).toHaveCount(0);
+      await expect(page.locator('#cores').getByRole('button', { name: /База/i })).toHaveCount(0);
+      await expect(page.locator('footer').getByRole('button', { name: /База/i })).toHaveCount(0);
+
+      // Footer quick-jump has 3 RS buttons + 3 SA buttons = 6 core buttons (111/222/333)
+      const footerCoreButtons = page
+        .locator('footer button')
+        .filter({ hasText: /^(111|222|333)$/ });
+      await expect(footerCoreButtons).toHaveCount(6);
+
+      // Switch to SA (eo) and core 222, then 333
+      await page.locator('#stance-tab-eo').click();
+      await expect(page.locator('html')).toHaveAttribute('data-spec', 'eo');
+      await expect.poll(() => new URL(page.url()).hash).toBe('#eo-111');
+
+      await coreTablist.getByRole('tab', { name: '222' }).click();
+      await expect.poll(() => new URL(page.url()).hash).toBe('#eo-222');
+      await expect(page).toHaveTitle(/Путь Отрешения.*Ядра 222/);
+
+      await coreTablist.getByRole('tab', { name: '333' }).click();
+      await expect.poll(() => new URL(page.url()).hash).toBe('#eo-333');
+      await expect(page).toHaveTitle(/Путь Отрешения.*Ядра 333/);
+
+      // Switch back to RS 111
+      await page.locator('#stance-tab-rs').click();
+      await coreTablist.getByRole('tab', { name: '111' }).click();
+      await expect.poll(() => new URL(page.url()).hash).toBe('#rs-111');
+
+      // RU / RU+EN terminology toggle
+      const langToggle = page.getByRole('button', {
+        name: 'Переключить отображение английских терминов',
+      });
+      await expect(langToggle).toHaveAttribute('aria-pressed', 'false');
+      await expect(langToggle).toContainText('RU');
+      await langToggle.click();
+      await expect(langToggle).toHaveAttribute('aria-pressed', 'true');
+      await expect(langToggle).toContainText('RU+EN');
+      await expect(page.locator('#stance-tab-rs')).toContainText('Robust Spirit');
+      await expect(page.locator('#stance-tab-eo')).toContainText('Supreme Art');
+
+      // Glossary modal open, search, and Escape close
+      await page.locator('header').getByRole('button', { name: 'Словарь' }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+
+      const searchInput = dialog.getByLabel(
+        'Поиск по русскому, английскому или сленговому названию',
+      );
+      await searchInput.fill('Шэнь');
+      await expect(dialog.getByRole('status')).toContainText(/Найдено терминов: [1-9]/);
+      await expect(dialog).toContainText(/Шэнь/i);
+
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+
+      collectors.assertClean('strict-cores-lang-glossary');
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('3. Asymmetric 2-column Full Build Sheet at 1280x800: Stats, Engravings, 2x4 Skills, 11 Gems, Right-rail Ark', async ({
+    browser,
+  }) => {
+    const { context, page, collectors } = await openIsolatedContext(browser, {
+      width: 1280,
+      height: 800,
+    });
+
+    try {
+      await page.goto(`${BASE_URL}/#rs-111`, { waitUntil: 'networkidle' });
+      await waitForStableApp(page);
+      await revealAndLoadAllImages(page);
+
+      // Verify asymmetric 2-column geometry + 2x4 skills grid + compact right-rail Ark
+      const sheetMetrics = await page.evaluate(() => {
+        const hero = document.querySelector('#overview')?.getBoundingClientRect();
+        const buildSheet = document.querySelector('#skills');
+        const buildHeading = document.querySelector('#build-sheet-heading')?.getBoundingClientRect();
+        const arkPassive = document.querySelector('#ark-passive')?.getBoundingClientRect();
+        const arkGrid = document.querySelector('#ark-grid')?.getBoundingClientRect();
+
+        const leftColumn = document
+          .querySelector('#skills > .grid > div:first-child')
+          ?.getBoundingClientRect();
+        const rightColumn = document
+          .querySelector('#skills > .grid > div:last-child')
+          ?.getBoundingClientRect();
+
+        // Check active nav indicator at scrollY=0 after full-page scroll
+        const activeNavText =
+          document.querySelector('header nav a[aria-current="location"]')?.textContent?.trim() ??
+          '';
+
+        // Check skill filter pills sit cleanly on 1 horizontal row at 1280px (zero orphan pill)
+        const skillFilterTops = Array.from(
+          document.querySelectorAll('[aria-label="Фильтр умений по назначению"] button'),
+        ).map((el) => Math.round(el.getBoundingClientRect().top));
+        const skillFilterRowCount = new Set(skillFilterTops.map((t) => Math.round(t / 12))).size;
+
+        // Check raid-tips filter pills sit cleanly on 1 horizontal row at 1280px (zero orphan pill)
+        const tipFilterTops = Array.from(
+          document.querySelectorAll('[aria-label="Фильтр рейдовых советов по категории"] button'),
+        ).map((el) => Math.round(el.getBoundingClientRect().top));
+        const tipFilterRowCount = new Set(tipFilterTops.map((t) => Math.round(t / 12))).size;
+
+        // Skills rows inside 2x4 grid
+        const skillRows = Array.from(document.querySelectorAll('#skills article[role="button"]'));
+        const rowLefts = Array.from(
+          new Set(skillRows.map((el) => Math.round(el.getBoundingClientRect().left / 10) * 10)),
+        );
+        const skillsWithLevelAndTripods = skillRows.map((row) => {
+          const skillImg = row.querySelector<HTMLImageElement>('img[src*="icons/skills/"]');
+          const levelBadge = row.querySelector('[aria-label^="Уровень "]');
+          const tripodChips = row.querySelectorAll('[title^="Ряд "]');
+          const runeImg = row.querySelector<HTMLImageElement>('img[src*="icons/runes/"]');
+          const inlineGems = row.querySelectorAll('img[src*="icons/gems/"]');
+          return {
+            hasSkillImg: Boolean(skillImg && skillImg.complete && skillImg.naturalWidth > 0),
+            hasLevelBadge: Boolean(levelBadge?.textContent?.trim()),
+            tripodCount: tripodChips.length,
+            hasRuneImg: Boolean(runeImg && runeImg.complete && runeImg.naturalWidth > 0),
+            inlineGemCount: inlineGems.length,
+          };
+        });
+
+        return {
+          heroHeight: Math.round(hero?.height ?? 0),
+          buildHeadingTop: Math.round(buildHeading?.top ?? 0),
+          leftColLeft: Math.round(leftColumn?.left ?? 0),
+          leftColRight: Math.round(leftColumn?.right ?? 0),
+          leftColWidth: Math.round(leftColumn?.width ?? 0),
+          rightColLeft: Math.round(rightColumn?.left ?? 0),
+          rightColWidth: Math.round(rightColumn?.width ?? 0),
+          arkPassiveTop: Math.round(arkPassive?.top ?? 0),
+          arkGridTop: Math.round(arkGrid?.top ?? 0),
+          activeNavText,
+          skillFilterRowCount,
+          tipFilterRowCount,
+          skillCount: skillRows.length,
+          skillColumns: rowLefts.length,
+          skillsWithLevelAndTripods,
+          totalInlineGemsOnSkills: skillsWithLevelAndTripods.reduce(
+            (sum, s) => sum + s.inlineGemCount,
+            0,
+          ),
+        };
+      });
+
+      // Compact Hero allows Full Build Sheet to begin inside the 1280x800 fold
+      expect(sheetMetrics.heroHeight, 'Hero should stay compact (~240-310px)').toBeLessThanOrEqual(
+        340,
+      );
+      expect(
+        sheetMetrics.buildHeadingTop,
+        'Full Build Sheet heading must appear above 1280x800 fold',
+      ).toBeLessThan(600);
+
+      // Asymmetric 2-column layout: right column sits strictly to the right of left column (~62% / ~38%)
+      expect(sheetMetrics.rightColLeft).toBeGreaterThanOrEqual(sheetMetrics.leftColRight);
+      expect(sheetMetrics.leftColWidth).toBeGreaterThan(sheetMetrics.rightColWidth);
+      expect(sheetMetrics.arkGridTop).toBeGreaterThan(sheetMetrics.arkPassiveTop);
+
+      // Navbar highlights "Билд" at top of page & filter pill bars stay single-row at 1280px
+      expect(
+        sheetMetrics.activeNavText,
+        'Sticky navbar must highlight "Билд" at top of page (scrollY=0)',
+      ).toBe('Билд');
+      expect(
+        sheetMetrics.skillFilterRowCount,
+        'Skills filter pills must stay on 1 row at 1280px (zero orphan pill)',
+      ).toBe(1);
+      expect(
+        sheetMetrics.tipFilterRowCount,
+        'RaidTips filter pills must stay on 1 row at 1280px (zero orphan pill)',
+      ).toBe(1);
+
+      // Iconic 2x4 Skills Grid: 8 skills arranged in 2 columns
+      expect(sheetMetrics.skillCount).toBe(8);
+      expect(sheetMetrics.skillColumns).toBe(2);
+      expect(sheetMetrics.totalInlineGemsOnSkills).toBeGreaterThanOrEqual(8);
+      for (const sk of sheetMetrics.skillsWithLevelAndTripods) {
+        expect(sk.hasSkillImg).toBe(true);
+        expect(sk.hasLevelBadge).toBe(true);
+        expect(sk.tripodCount).toBeGreaterThanOrEqual(2);
+        expect(sk.hasRuneImg).toBe(true);
+      }
+
+      // Interactive: Stats breakpoints disclosure + Engraving row expand & Escape close
+      const skillsSection = page.locator('#skills');
+      const bpBtn = skillsSection.getByRole('button', { name: /Пороги статов и браслет/ });
+      await bpBtn.click();
+      await expect(bpBtn).toHaveAttribute('aria-expanded', 'true');
+      await expect(
+        skillsSection.getByRole('region', { name: 'Ключевые пороги характеристик и браслета' }),
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(bpBtn).toHaveAttribute('aria-expanded', 'false');
+
+      const engravingPanel = skillsSection
+        .locator('.anikka-panel')
+        .filter({ has: page.getByRole('heading', { name: 'Гравировки', exact: true }) });
+      const firstEngravingBtn = engravingPanel.locator('ul button[aria-expanded]').first();
+      await expect(engravingPanel.locator('ul > li')).toHaveCount(5);
+      await firstEngravingBtn.click();
+      await expect(firstEngravingBtn).toHaveAttribute('aria-expanded', 'true');
+      const engRegion = engravingPanel.getByRole('region', { name: /^Подробности гравировки/ });
+      await expect(engRegion).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(engRegion).toBeHidden();
+
+      // Interactive: Skills filter pills + clicking a skill row opens & Escape closes Skill Inspector
+      const counterFilter = skillsSection.getByRole('button', { name: /^Контратака/ });
+      await counterFilter.click();
+      await expect(counterFilter).toHaveAttribute('aria-pressed', 'true');
+      const filteredCount = await skillsSection.locator('article[role="button"]').count();
+      expect(filteredCount).toBeGreaterThanOrEqual(1);
+      expect(filteredCount).toBeLessThan(8);
+
+      await skillsSection.getByRole('button', { name: /^Все/ }).click();
+      await expect(skillsSection.locator('article[role="button"]')).toHaveCount(8);
+
+      const firstSkillRow = skillsSection.locator('article[role="button"]').first();
+      await firstSkillRow.click();
+      await expect(firstSkillRow).toHaveAttribute('aria-expanded', 'true');
+      const skillInspector = skillsSection.getByRole('region', { name: /^Подробности умения/ });
+      await expect(skillInspector).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(skillInspector).toBeHidden();
+      await expect(firstSkillRow).toHaveAttribute('aria-expanded', 'false');
+
+      // Interactive: Click a Gem tile in Самоцветы Т4 to expand & Escape close
+      const gemsPanel = skillsSection
+        .locator('.anikka-panel')
+        .filter({ has: page.getByRole('heading', { name: 'Самоцветы Т4', exact: true }) });
+      const firstGemTile = gemsPanel.locator('[role="button"][aria-expanded]').first();
+      await firstGemTile.click();
+      await expect(firstGemTile).toHaveAttribute('aria-expanded', 'true');
+      await page.keyboard.press('Escape');
+      await expect(firstGemTile).toHaveAttribute('aria-expanded', 'false');
+
+      collectors.assertClean('full-build-sheet-1280');
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('4. Right-rail ArkPassiveSection & ArkGridSection: inline node expand, cores, threshold tabs & synergy', async ({
+    browser,
+  }) => {
+    const { context, page, collectors } = await openIsolatedContext(browser, {
+      width: 1280,
+      height: 800,
+    });
+
+    try {
+      await page.goto(`${BASE_URL}/#rs-222`, { waitUntil: 'networkidle' });
+      await waitForStableApp(page);
+
+      // Ark Passive compact card: all 3 branches visible simultaneously (Экспансия, Становление, Прогресс)
+      const arkPassive = page.locator('#ark-passive');
+      await arkPassive.scrollIntoViewIfNeeded();
+      await expect(arkPassive).toContainText('Экспансия');
+      await expect(arkPassive).toContainText('Становление');
+      await expect(arkPassive).toContainText('Прогресс');
+
+      const passiveNodeBtns = arkPassive.locator('ul button[aria-expanded]');
+      const passiveCount = await passiveNodeBtns.count();
+      expect(passiveCount).toBeGreaterThanOrEqual(8);
+
+      // Click first node -> inline detail expands, Escape collapses
+      const firstNode = passiveNodeBtns.first();
+      await firstNode.click();
+      await expect(firstNode).toHaveAttribute('aria-expanded', 'true');
+      const firstDetailId = await firstNode.getAttribute('aria-controls');
+      expect(firstDetailId).toBeTruthy();
+      await expect(page.locator(`[id="${firstDetailId}"]`)).toBeVisible();
+
+      // Click another node -> switches cleanly, then Escape collapses
+      const thirdNode = passiveNodeBtns.nth(2);
+      await thirdNode.click();
+      await expect(thirdNode).toHaveAttribute('aria-expanded', 'true');
+      await expect(firstNode).toHaveAttribute('aria-expanded', 'false');
+
+      await page.keyboard.press('Escape');
+      await expect(thirdNode).toHaveAttribute('aria-expanded', 'false');
+
+      // Ark Grid compact card: 3 Order cores + 3 Chaos cores (6 rows total)
+      const arkGrid = page.locator('#ark-grid');
+      await arkGrid.scrollIntoViewIfNeeded();
+      await expect(arkGrid).toContainText('Ядра Порядка');
+      await expect(arkGrid).toContainText('Ядра Хаоса');
+
+      const coreBtns = arkGrid.locator('ul button[aria-expanded]');
+      await expect(coreBtns).toHaveCount(6);
+
+      // Expand first Order core -> inspect 10P / 14P / 17P / 18–20P thresholds
+      const firstOrderCore = coreBtns.first();
+      await firstOrderCore.click();
+      await expect(firstOrderCore).toHaveAttribute('aria-expanded', 'true');
+
+      const thresholdGroup = arkGrid.getByRole('group', { name: 'Пороги очков Рунитов' });
+      await expect(thresholdGroup).toBeVisible();
+      const thresholdBtns = thresholdGroup.getByRole('button');
+      const thresholdCount = await thresholdBtns.count();
+      expect(thresholdCount).toBeGreaterThanOrEqual(4);
+
+      for (let i = 1; i < thresholdCount; i += 1) {
+        const btn = thresholdBtns.nth(i);
+        await btn.click();
+        await expect(btn).toHaveAttribute('aria-pressed', 'true');
+      }
+
+      // Expand last Chaos core -> verify content, then Escape closes
+      const lastChaosCore = coreBtns.last();
+      await lastChaosCore.click();
+      await expect(lastChaosCore).toHaveAttribute('aria-expanded', 'true');
+      await expect(firstOrderCore).toHaveAttribute('aria-expanded', 'false');
+
+      await page.keyboard.press('Escape');
+      await expect(lastChaosCore).toHaveAttribute('aria-expanded', 'false');
+
+      // Toggle collapsible Synergy + Pros/Cons disclosure
+      const synergyBtn = arkGrid.getByRole('button', {
+        name: /Синергия комплекта, плюсы и минусы/,
+      });
+      await expect(synergyBtn).toHaveAttribute('aria-expanded', 'false');
+      await synergyBtn.click();
+      await expect(synergyBtn).toHaveAttribute('aria-expanded', 'true');
+      await expect(arkGrid).toContainText('Сильные стороны');
+      await expect(arkGrid).toContainText('Риски и ограничения');
+
+      collectors.assertClean('ark-passive-and-grid-minimal');
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('5. CoreComparisonMatrix: 3 builds (111/222/333), Все 6 сборок toggle & one-click activation', async ({
+    browser,
+  }) => {
+    const { context, page, collectors } = await openIsolatedContext(browser, {
+      width: 1280,
+      height: 800,
+    });
+
+    try {
+      await page.goto(`${BASE_URL}/#rs-111`, { waitUntil: 'networkidle' });
+      await waitForStableApp(page);
+
+      const matrix = page.locator('#cores');
+      await matrix.scrollIntoViewIfNeeded();
+
+      // Default scope = Текущий спек (strictly 3 builds: 111, 222, 333)
+      await expect(matrix.locator('article')).toHaveCount(3);
+      await expect(matrix).not.toContainText('База');
+
+      // Switch to Все 6 сборок
+      await matrix.getByRole('tab', { name: 'Все 6 сборок' }).click();
+      await expect(matrix.locator('article')).toHaveCount(6);
+
+      // Click a build from the opposite spec (SA Путь Отрешения) to activate it
+      const eoCard = matrix.locator('article').filter({ hasText: 'Путь Отрешения' }).first();
+      await eoCard.getByRole('button', { name: /Выбрать\s+(111|222|333)/ }).click();
+      await expect(page.locator('html')).toHaveAttribute('data-spec', 'eo');
+      await expect.poll(() => new URL(page.url()).hash).toMatch(/^#eo-(111|222|333)$/);
+
+      collectors.assertClean('core-comparison-matrix-6');
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('6. HypeRotationSimulator (RS 200s Hype 3 + SA Shen Z-finishers + Rotation Timeline)', async ({
+    browser,
+  }) => {
+    // Part A: RS Hype 3 200s Simulator & Rotation Timeline
+    const rsRun = await openIsolatedContext(browser, { width: 1280, height: 800 });
+    try {
+      await rsRun.page.goto(`${BASE_URL}/#rs-333`, { waitUntil: 'networkidle' });
+      await waitForStableApp(rsRun.page);
+
+      const rotSection = rsRun.page.locator('#rotations');
+      await rotSection.scrollIntoViewIfNeeded();
+
+      const hypeBox = rotSection.locator('#hype');
+      await expect(hypeBox).toContainText('200.0 с / 200.0 с');
+      await hypeBox.getByRole('button', { name: /Умение Силы/ }).click();
+      await expect(hypeBox).toContainText('178.6 с / 200.0 с');
+
+      // RS 333 Triple Flash (+3s) refund
+      await hypeBox.getByRole('button', { name: 'Тройная вспышка (+3 с)' }).click();
+      await expect(hypeBox).toContainText('181.6 с / 200.0 с');
+
+      // Enter Exhaustion (X) -> Martial Art (-3.5%) reduces 50.0s -> 48.3s
+      await hypeBox.getByRole('button', { name: 'Усталость (X)' }).click();
+      await expect(hypeBox).toContainText('50.0 с / 50.0 с');
+      await hypeBox.getByRole('button', { name: /Обычное \(−3\.5%\)/ }).click();
+      await expect(hypeBox).toContainText('48.3 с / 50.0 с');
+
+      // Rotation Timeline Player: Play/Pause, Reset, Next, ArrowRight/ArrowLeft scrub
+      const playBtn = rotSection.getByRole('button', { name: 'Запуск' });
+      await playBtn.click();
+      const pauseBtn = rotSection.getByRole('button', { name: 'Пауза' });
+      await expect(pauseBtn).toBeVisible();
+      await pauseBtn.click();
+      await expect(playBtn).toBeVisible();
+
+      await rotSection.getByRole('button', { name: 'Сбросить ротацию к началу' }).click();
+      await expect(rotSection).toContainText(/Шаг 1 из/);
+      await rotSection.getByRole('button', { name: 'Следующий шаг ротации' }).click();
+      await expect(rotSection).toContainText(/Шаг 2 из/);
+
+      const timelineRegion = rotSection.getByRole('region', { name: /Шкала ротации/ });
+      await timelineRegion.focus();
+      await rsRun.page.keyboard.press('ArrowRight');
+      await expect(rotSection).toContainText(/Шаг 3 из/);
+      await rsRun.page.keyboard.press('ArrowLeft');
+      await expect(rotSection).toContainText(/Шаг 2 из/);
+
+      rsRun.collectors.assertClean('hype-simulator-rs');
+    } finally {
+      await rsRun.context.close();
+    }
+
+    // Part B: SA (eo) Shen Gauge & 1/2/3-star Z-finishers
+    const saRun = await openIsolatedContext(browser, { width: 1280, height: 800 });
+    try {
+      await saRun.page.goto(`${BASE_URL}/#eo-222`, { waitUntil: 'networkidle' });
+      await waitForStableApp(saRun.page);
+
+      const rotSection = saRun.page.locator('#rotations');
+      await rotSection.scrollIntoViewIfNeeded();
+
+      await expect(rotSection).toContainText('1200 / 3000');
+      await rotSection.getByRole('button', { name: 'Обычное (+шэнь)' }).click();
+      await expect(rotSection).toContainText('1720 / 3000');
+
+      await rotSection.getByRole('button', { name: 'Полная шкала (III)' }).click();
+      await expect(rotSection).toContainText('3000 / 3000');
+
+      await rotSection.getByRole('button', { name: 'Удар Z (I)' }).click();
+      await expect(rotSection.getByRole('button', { name: 'Удар Z (II)' })).toBeVisible();
+
+      await rotSection.getByRole('button', { name: 'Удар Z (II)' }).click();
+      await expect(rotSection.getByRole('button', { name: 'Удар Z (III)' })).toBeVisible();
+
+      await rotSection.getByRole('button', { name: 'Удар Z (III)' }).click();
+      await expect(rotSection).toContainText('0 / 3000');
+      await expect(rotSection.getByRole('button', { name: 'Накопите шэнь для Z' })).toBeDisabled();
+
+      saRun.collectors.assertClean('shen-simulator-sa');
+    } finally {
+      await saRun.context.close();
+    }
+  });
+
+  test('7. BreakpointCalculator & RaidTipsSection: live math, zero NaN, and category filtering', async ({
+    browser,
+  }) => {
+    const { context, page, collectors } = await openIsolatedContext(browser, {
+      width: 1280,
+      height: 800,
+    });
+
+    try {
+      await page.goto(`${BASE_URL}/#rs-111`, { waitUntil: 'networkidle' });
+      await waitForStableApp(page);
+
+      // Breakpoint Calculator
+      const calc = page.locator('#calculator');
+      await calc.scrollIntoViewIfNeeded();
+
+      const critReadout = calc.locator('div.font-tabular.text-3xl').first();
+      const initialCritText = (await critReadout.innerText()).trim();
+
+      const critInput = calc.getByLabel('Смертоносность', { exact: true });
+      await critInput.fill('1200');
+      await expect(critReadout).not.toHaveText(initialCritText);
+
+      const cdSelect = calc.getByLabel(/Предвечного огня/);
+      const firstCdCell = calc.locator('table tbody tr').first().locator('td').nth(3);
+      const beforeGemCd = (await firstCdCell.innerText()).trim();
+      await cdSelect.selectOption('10');
+      await expect(calc).toContainText('КД-камень ур. 10');
+      await expect(firstCdCell).not.toHaveText(beforeGemCd);
+
+      const synGroup = calc.getByRole('group', { name: 'Крит-синергия группы' });
+      const beforeSynCrit = (await critReadout.innerText()).trim();
+      await synGroup.getByRole('button', { name: '+20% (2)' }).click();
+      await expect(critReadout).not.toHaveText(beforeSynCrit);
+
+      const feastBtn = calc.getByRole('button', { name: 'Пир (+5% ск.)' });
+      const wasPressed = await feastBtn.getAttribute('aria-pressed');
+      await feastBtn.click();
+      await expect(feastBtn).toHaveAttribute('aria-pressed', wasPressed === 'true' ? 'false' : 'true');
+
+      const calcText = await calc.innerText();
+      expect(calcText).not.toMatch(/\bNaN\b|\bInfinity\b/);
+
+      // Raid Tips Section
+      const tips = page.locator('#raid-tips');
+      await tips.scrollIntoViewIfNeeded();
+
+      const allCount = await tips.locator('article').count();
+      expect(allCount).toBeGreaterThanOrEqual(4);
+
+      const filterBar = tips.getByRole('group', {
+        name: 'Фильтр рейдовых советов по категории',
+      });
+      const mistakesBtn = filterBar.getByRole('button', { name: /^Ошибки/ });
+      await mistakesBtn.click();
+      await expect(mistakesBtn).toHaveAttribute('aria-pressed', 'true');
+
+      const mistakesCount = await tips.locator('article').count();
+      expect(mistakesCount).toBeGreaterThanOrEqual(1);
+      expect(mistakesCount).toBeLessThan(allCount);
+
+      await filterBar.getByRole('button', { name: /^Все/ }).click();
+      await expect(tips.locator('article')).toHaveCount(allCount);
+
+      collectors.assertClean('calculator-and-raid-tips');
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('8. Zero horizontal overflow & responsive layout across 320/375/768/1280/1440/1920px in RS and SA', async ({
     browser,
   }) => {
     const viewports = [
@@ -254,9 +866,7 @@ test.describe('Lost Ark RU Soulfist Interactive Raid Guide — E2E & Hallmark Ve
               ?.getBoundingClientRect();
 
             // Check desktop header nav links never wrap to 2 lines (Hallmark Gate 49a)
-            const wrappedDesktopNav = Array.from(
-              document.querySelectorAll('header nav a'),
-            )
+            const wrappedDesktopNav = Array.from(document.querySelectorAll('header nav a'))
               .filter((el) => {
                 const r = el.getBoundingClientRect();
                 if (r.width === 0 || r.height === 0) return false;
@@ -265,9 +875,9 @@ test.describe('Lost Ark RU Soulfist Interactive Raid Guide — E2E & Hallmark Ve
               })
               .map((el) => el.textContent?.trim() ?? '');
 
-            // Check ultrawide max-width cap on main sections (Hallmark Gate 44d)
-            const firstSection = document.querySelector('#cores');
-            const sectionWidth = firstSection?.getBoundingClientRect().width ?? 0;
+            // Check ultrawide max-width cap on main build sheet (Hallmark Gate 44d)
+            const buildSection = document.querySelector('#skills');
+            const sectionWidth = buildSection?.getBoundingClientRect().width ?? 0;
 
             return {
               overflow,
@@ -293,10 +903,9 @@ test.describe('Lost Ark RU Soulfist Interactive Raid Guide — E2E & Hallmark Ve
           }
 
           if (vp.width === 1280) {
-            expect(
-              layout.h1Bottom,
-              `[${spec}/1280px] h1 crosses 1280x800 fold`,
-            ).toBeLessThanOrEqual(800);
+            expect(layout.h1Bottom, `[${spec}/1280px] h1 crosses 1280x800 fold`).toBeLessThanOrEqual(
+              800,
+            );
             expect(
               layout.stanceBottom,
               `[${spec}/1280px] stance switcher crosses 1280x800 fold`,
@@ -318,7 +927,7 @@ test.describe('Lost Ark RU Soulfist Interactive Raid Guide — E2E & Hallmark Ve
     }
   });
 
-  test('3. Hallmark runtime DOM audit (spec accent switch, no blur/text-clip, fonts, semantics, focus ring)', async ({
+  test('9. Hallmark runtime DOM audit (no blur/text-clip/pure #000/#fff, zero duplicate dividers, fonts, contrast, focus ring)', async ({
     browser,
   }) => {
     const { context, page, collectors } = await openIsolatedContext(browser, {
@@ -329,70 +938,119 @@ test.describe('Lost Ark RU Soulfist Interactive Raid Guide — E2E & Hallmark Ve
     try {
       await page.goto(`${BASE_URL}/#rs-111`, { waitUntil: 'networkidle' });
       await waitForStableApp(page);
+      await revealAndLoadAllImages(page);
 
-      const rsAudit = await page.evaluate(() => {
-        const html = document.documentElement;
-        const lang = html.getAttribute('lang');
-        const h1Count = document.querySelectorAll('h1').length;
-        const landmarks = {
-          header: Boolean(document.querySelector('header')),
-          nav: Boolean(document.querySelector('nav')),
-          main: Boolean(document.querySelector('main#main')),
-          footer: Boolean(document.querySelector('footer')),
-          skipLink: Boolean(document.querySelector('a.skip-link[href="#main"]')),
-        };
+      const measureSpecAudit = async () =>
+        page.evaluate(() => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 1;
+          canvas.height = 1;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-        const rsAccent = getComputedStyle(html).getPropertyValue('--color-accent').trim();
-        const rsPaper = getComputedStyle(html).getPropertyValue('--color-paper').trim();
+          const toRgba = (cssColor: string): [number, number, number, number] => {
+            if (!ctx || !cssColor) return [0, 0, 0, 0];
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = cssColor;
+            ctx.fillRect(0, 0, 1, 1);
+            const d = ctx.getImageData(0, 0, 1, 1).data;
+            return [d[0], d[1], d[2], d[3]];
+          };
 
-        const blurViolations: string[] = [];
-        const clipTextViolations: string[] = [];
-        const pureBlackWhiteViolations: string[] = [];
+          const relLum = ([r, g, b]: [number, number, number, number]) => {
+            const c = [r, g, b].map((v) => {
+              const s = v / 255;
+              return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+            });
+            return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+          };
 
-        for (const el of Array.from(document.querySelectorAll('*'))) {
-          const style = getComputedStyle(el);
-          const bf = style.backdropFilter || '';
-          if (bf && bf !== 'none' && /blur/i.test(bf)) {
-            blurViolations.push(`${el.tagName}.${el.className}: ${bf}`);
+          const contrastRatio = (c1: string, c2: string) => {
+            const l1 = relLum(toRgba(c1));
+            const l2 = relLum(toRgba(c2));
+            return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+          };
+
+          const html = document.documentElement;
+          const styles = getComputedStyle(html);
+          const lang = html.getAttribute('lang');
+          const h1Count = document.querySelectorAll('h1').length;
+          const landmarks = {
+            header: Boolean(document.querySelector('header')),
+            nav: Boolean(document.querySelector('nav')),
+            main: Boolean(document.querySelector('main#main')),
+            footer: Boolean(document.querySelector('footer')),
+            skipLink: Boolean(document.querySelector('a.skip-link[href="#main"]')),
+          };
+
+          const paper = styles.getPropertyValue('--color-paper').trim();
+          const paper2 = styles.getPropertyValue('--color-paper-2').trim();
+          const ink = styles.getPropertyValue('--color-ink').trim();
+          const ink2 = styles.getPropertyValue('--color-ink-2').trim();
+          const muted = styles.getPropertyValue('--color-muted').trim();
+          const accent = styles.getPropertyValue('--color-accent').trim();
+          const accentInk = styles.getPropertyValue('--color-accent-ink').trim();
+
+          const contrast = {
+            inkOnPaper: Number(contrastRatio(ink, paper).toFixed(2)),
+            ink2OnPaper2: Number(contrastRatio(ink2, paper2).toFixed(2)),
+            mutedOnPaper: Number(contrastRatio(muted, paper).toFixed(2)),
+            accentInkOnAccent: Number(contrastRatio(accentInk, accent).toFixed(2)),
+          };
+
+          const blurViolations: string[] = [];
+          const clipTextViolations: string[] = [];
+          const pureBlackWhiteViolations: string[] = [];
+
+          for (const el of Array.from(document.querySelectorAll('*'))) {
+            const st = getComputedStyle(el);
+            const bf = st.backdropFilter || '';
+            if (bf && bf !== 'none' && /blur/i.test(bf)) {
+              blurViolations.push(`${el.tagName}.${el.className}: ${bf}`);
+            }
+            const bgClip = st.backgroundClip || st.webkitBackgroundClip || '';
+            if (bgClip === 'text') {
+              clipTextViolations.push(`${el.tagName}.${el.className}`);
+            }
+            const [cr, cg, cb, ca] = toRgba(st.color);
+            if (ca === 255 && cr === 255 && cg === 255 && cb === 255) {
+              pureBlackWhiteViolations.push(`${el.tagName}: pure #fff text`);
+            }
+            const [br, bg, bb, ba] = toRgba(st.backgroundColor);
+            if (ba === 255 && br === 0 && bg === 0 && bb === 0) {
+              pureBlackWhiteViolations.push(`${el.tagName}: pure #000 bg`);
+            }
           }
-          const bgClip = style.backgroundClip || style.webkitBackgroundClip || '';
-          if (bgClip === 'text') {
-            clipTextViolations.push(`${el.tagName}.${el.className}`);
+
+          const loadedFonts = Array.from(document.fonts)
+            .filter((f) => f.status === 'loaded')
+            .map((f) => f.family.replace(/^["']|["']$/g, ''));
+
+          const dividers = Array.from(document.querySelectorAll('.anikka-divider')).map((el) =>
+            Math.round(el.getBoundingClientRect().top),
+          );
+          const stackedDividers: Array<[number, number]> = [];
+          for (let i = 1; i < dividers.length; i += 1) {
+            if (Math.abs(dividers[i] - dividers[i - 1]) < 120) {
+              stackedDividers.push([dividers[i - 1], dividers[i]]);
+            }
           }
-          if (style.color === 'rgb(255, 255, 255)' || style.backgroundColor === 'rgb(0, 0, 0)') {
-            pureBlackWhiteViolations.push(`${el.tagName}: color=${style.color} bg=${style.backgroundColor}`);
-          }
-        }
 
-        const loadedFonts = Array.from(document.fonts)
-          .filter((f) => f.status === 'loaded')
-          .map((f) => f.family.replace(/^["']|["']$/g, ''));
+          return {
+            lang,
+            h1Count,
+            landmarks,
+            accent,
+            paper,
+            contrast,
+            blurViolations,
+            clipTextViolations,
+            pureBlackWhiteViolations,
+            loadedFonts: Array.from(new Set(loadedFonts)),
+            stackedDividers,
+          };
+        });
 
-        // Check for consecutive stacked dividers (visual polish check)
-        const dividers = Array.from(document.querySelectorAll('.anikka-divider')).map((el) =>
-          Math.round(el.getBoundingClientRect().top),
-        );
-        const stackedDividers: Array<[number, number]> = [];
-        for (let i = 1; i < dividers.length; i += 1) {
-          if (Math.abs(dividers[i] - dividers[i - 1]) < 120) {
-            stackedDividers.push([dividers[i - 1], dividers[i]]);
-          }
-        }
-
-        return {
-          lang,
-          h1Count,
-          landmarks,
-          rsAccent,
-          rsPaper,
-          blurViolations,
-          clipTextViolations,
-          pureBlackWhiteViolations,
-          loadedFonts: Array.from(new Set(loadedFonts)),
-          stackedDividers,
-        };
-      });
-
+      const rsAudit = await measureSpecAudit();
       expect(rsAudit.lang).toBe('ru');
       expect(rsAudit.h1Count).toBe(1);
       expect(rsAudit.landmarks).toEqual({
@@ -402,11 +1060,8 @@ test.describe('Lost Ark RU Soulfist Interactive Raid Guide — E2E & Hallmark Ve
         footer: true,
         skipLink: true,
       });
-      expect(rsAudit.blurViolations, 'Hallmark violation: backdrop-filter blur detected').toEqual([]);
-      expect(
-        rsAudit.clipTextViolations,
-        'Hallmark violation: background-clip: text detected',
-      ).toEqual([]);
+      expect(rsAudit.blurViolations, 'Hallmark violation: backdrop-filter blur').toEqual([]);
+      expect(rsAudit.clipTextViolations, 'Hallmark violation: background-clip: text').toEqual([]);
       expect(
         rsAudit.pureBlackWhiteViolations,
         'Hallmark Gate 7a/7b: pure #000 or #fff detected',
@@ -416,26 +1071,29 @@ test.describe('Lost Ark RU Soulfist Interactive Raid Guide — E2E & Hallmark Ve
         'Duplicate consecutive .anikka-divider elements stacked within 120px',
       ).toEqual([]);
 
+      // WCAG AA contrast thresholds in RS
+      expect(rsAudit.contrast.inkOnPaper).toBeGreaterThanOrEqual(7);
+      expect(rsAudit.contrast.ink2OnPaper2).toBeGreaterThanOrEqual(4.5);
+      expect(rsAudit.contrast.mutedOnPaper).toBeGreaterThanOrEqual(4.5);
+      expect(rsAudit.contrast.accentInkOnAccent).toBeGreaterThanOrEqual(4.5);
+
       if (!ALLOW_OFFLINE_FONTS) {
         expect(rsAudit.loadedFonts).toEqual(
           expect.arrayContaining(['Alegreya', 'Golos Text', 'JetBrains Mono']),
         );
       }
 
-      // Switch to SA (eo) and verify CSS custom properties switch dynamically
+      // Switch to SA (eo) and verify dynamic token switch + contrast
       await page.locator('#stance-tab-eo').click();
       await expect(page.locator('html')).toHaveAttribute('data-spec', 'eo');
+      const eoAudit = await measureSpecAudit();
 
-      const eoTokens = await page.evaluate(() => {
-        const html = document.documentElement;
-        return {
-          eoAccent: getComputedStyle(html).getPropertyValue('--color-accent').trim(),
-          eoPaper: getComputedStyle(html).getPropertyValue('--color-paper').trim(),
-        };
-      });
-
-      expect(eoTokens.eoAccent).not.toBe(rsAudit.rsAccent);
-      expect(eoTokens.eoPaper).not.toBe(rsAudit.rsPaper);
+      expect(eoAudit.accent).not.toBe(rsAudit.accent);
+      expect(eoAudit.paper).not.toBe(rsAudit.paper);
+      expect(eoAudit.contrast.inkOnPaper).toBeGreaterThanOrEqual(7);
+      expect(eoAudit.contrast.ink2OnPaper2).toBeGreaterThanOrEqual(4.5);
+      expect(eoAudit.contrast.mutedOnPaper).toBeGreaterThanOrEqual(4.5);
+      expect(eoAudit.contrast.accentInkOnAccent).toBeGreaterThanOrEqual(4.5);
 
       // Verify keyboard Tab focus-visible outline
       await page.keyboard.press('Tab');
@@ -443,11 +1101,11 @@ test.describe('Lost Ark RU Soulfist Interactive Raid Guide — E2E & Hallmark Ve
       const focusCheck = await page.evaluate(() => {
         const active = document.activeElement as HTMLElement | null;
         if (!active) return null;
-        const style = getComputedStyle(active);
+        const st = getComputedStyle(active);
         return {
           tag: active.tagName,
-          outlineStyle: style.outlineStyle,
-          outlineWidth: parseFloat(style.outlineWidth) || 0,
+          outlineStyle: st.outlineStyle,
+          outlineWidth: parseFloat(st.outlineWidth) || 0,
         };
       });
       expect(focusCheck).not.toBeNull();
@@ -460,433 +1118,7 @@ test.describe('Lost Ark RU Soulfist Interactive Raid Guide — E2E & Hallmark Ve
     }
   });
 
-  test('4. Spec/Core switcher + URL hash sync + RU/RU+EN toggle + Glossary modal', async ({
-    browser,
-  }) => {
-    const { context, page, collectors } = await openIsolatedContext(browser, {
-      width: 1280,
-      height: 800,
-    });
-
-    try {
-      await page.goto(BASE_URL, { waitUntil: 'networkidle' });
-      await waitForStableApp(page);
-
-      // Default is #rs-111
-      await expect(page.locator('html')).toHaveAttribute('data-spec', 'rs');
-      await expect.poll(() => new URL(page.url()).hash).toBe('#rs-111');
-
-      // Switch to SA (eo) and core 333
-      await page.locator('#stance-tab-eo').click();
-      await expect(page.locator('html')).toHaveAttribute('data-spec', 'eo');
-      await expect.poll(() => new URL(page.url()).hash).toBe('#eo-111');
-
-      const coreTablist = page.getByRole('tablist', {
-        name: 'Выбор набора ядер Созвездий А.Р.К.',
-      });
-      await coreTablist.getByRole('tab', { name: '333' }).click();
-      await expect.poll(() => new URL(page.url()).hash).toBe('#eo-333');
-      await expect(page).toHaveTitle(/Путь Отрешения.*Ядра 333/);
-
-      // Switch back to RS and Base
-      await page.locator('#stance-tab-rs').click();
-      await coreTablist.getByRole('tab', { name: 'База' }).click();
-      await expect.poll(() => new URL(page.url()).hash).toBe('#rs-base');
-
-      // RU / RU+EN terminology toggle
-      const langToggle = page.getByRole('button', {
-        name: 'Переключить отображение английских терминов',
-      });
-      await expect(langToggle).toHaveAttribute('aria-pressed', 'false');
-      await expect(langToggle).toContainText('RU');
-      await langToggle.click();
-      await expect(langToggle).toHaveAttribute('aria-pressed', 'true');
-      await expect(langToggle).toContainText('RU+EN');
-      await expect(page.locator('#stance-tab-rs')).toContainText('Robust Spirit');
-      await expect(page.locator('#stance-tab-eo')).toContainText('Supreme Art');
-
-      // Glossary modal open, search, and Escape close
-      await page.locator('header').getByRole('button', { name: 'Словарь' }).click();
-      const dialog = page.getByRole('dialog');
-      await expect(dialog).toBeVisible();
-
-      const searchInput = dialog.getByLabel(
-        'Поиск по русскому, английскому или сленговому названию',
-      );
-      await searchInput.fill('Шэнь');
-      await expect(dialog.getByRole('status')).toContainText(/Найдено терминов: [1-9]/);
-      await expect(dialog).toContainText(/Шэнь/i);
-
-      await page.keyboard.press('Escape');
-      await expect(dialog).toBeHidden();
-
-      collectors.assertClean('spec-core-lang-glossary');
-    } finally {
-      await context.close();
-    }
-  });
-
-  test('5. CoreComparisonMatrix: scope toggle, metric sort, and one-click build activation', async ({
-    browser,
-  }) => {
-    const { context, page, collectors } = await openIsolatedContext(browser, {
-      width: 1280,
-      height: 800,
-    });
-
-    try {
-      await page.goto(`${BASE_URL}/#rs-111`, { waitUntil: 'networkidle' });
-      await waitForStableApp(page);
-
-      const matrix = page.locator('#cores');
-      await matrix.scrollIntoViewIfNeeded();
-
-      // Default scope = Текущий спек (4 rows)
-      await expect(matrix.locator('article')).toHaveCount(4);
-
-      // Switch to Все 8 сборок
-      await matrix.getByRole('tab', { name: 'Все 8 сборок' }).click();
-      await expect(matrix.locator('article')).toHaveCount(8);
-
-      // Sort by Бурст then Сложность
-      const burstSortBtn = matrix.getByRole('button', { name: 'Бурст' });
-      await burstSortBtn.click();
-      await expect(burstSortBtn).toHaveAttribute('aria-pressed', 'true');
-
-      const firstBurstTitle = await matrix.locator('article h3').first().innerText();
-      expect(firstBurstTitle.length).toBeGreaterThan(2);
-
-      const diffSortBtn = matrix.getByRole('button', { name: 'Сложность' });
-      await diffSortBtn.click();
-      await expect(diffSortBtn).toHaveAttribute('aria-pressed', 'true');
-
-      // Click a build from the opposite spec to activate it
-      const eoRow = matrix.locator('article').filter({ hasText: 'Путь Отрешения' }).first();
-      await eoRow.getByRole('button', { name: 'Выбрать сборку' }).click();
-      await expect(page.locator('html')).toHaveAttribute('data-spec', 'eo');
-      await expect.poll(() => new URL(page.url()).hash).toMatch(/^#eo-/);
-
-      collectors.assertClean('core-comparison-matrix');
-    } finally {
-      await context.close();
-    }
-  });
-
-  test('6. SkillsGemsSection: filter pills, tripod & rune inspector open and Escape close', async ({
-    browser,
-  }) => {
-    const { context, page, collectors } = await openIsolatedContext(browser, {
-      width: 1280,
-      height: 800,
-    });
-
-    try {
-      await page.goto(`${BASE_URL}/#rs-111`, { waitUntil: 'networkidle' });
-      await waitForStableApp(page);
-
-      const skills = page.locator('#skills');
-      await skills.scrollIntoViewIfNeeded();
-
-      const totalCards = await skills.locator('article').count();
-      expect(totalCards).toBeGreaterThanOrEqual(8);
-
-      // Filter by Контратака -> fewer cards
-      const counterBtn = skills.getByRole('button', { name: /^Контратака/ });
-      await counterBtn.click();
-      await expect(counterBtn).toHaveAttribute('aria-pressed', 'true');
-      const counterCount = await skills.locator('article').count();
-      expect(counterCount).toBeGreaterThanOrEqual(1);
-      expect(counterCount).toBeLessThan(totalCards);
-
-      // Reset to Все
-      await skills.getByRole('button', { name: /^Все/ }).click();
-      await expect(skills.locator('article')).toHaveCount(totalCards);
-
-      // Open tripod inspector on first skill card, then close via Escape
-      const firstSkill = skills.locator('article').first();
-      const firstTripodBtn = firstSkill.locator('button[aria-expanded]').first();
-      await firstTripodBtn.click();
-      await expect(firstTripodBtn).toHaveAttribute('aria-expanded', 'true');
-      const tripodRegion = firstSkill.getByRole('region', { name: /Подробности трипода/ });
-      await expect(tripodRegion).toBeVisible();
-
-      await page.keyboard.press('Escape');
-      await expect(tripodRegion).toBeHidden();
-      await expect(firstTripodBtn).toHaveAttribute('aria-expanded', 'false');
-
-      // Open rune inspector on first skill card that has a rune button, then close via Escape
-      const runeBtn = firstSkill.locator('button[aria-expanded]').last();
-      await runeBtn.click();
-      await expect(runeBtn).toHaveAttribute('aria-expanded', 'true');
-      const runeRegion = firstSkill.getByRole('region', { name: /Подробности руны/ });
-      await expect(runeRegion).toBeVisible();
-
-      await page.keyboard.press('Escape');
-      await expect(runeRegion).toBeHidden();
-
-      collectors.assertClean('skills-gems-section');
-    } finally {
-      await context.close();
-    }
-  });
-
-  test('7. ArkPassiveSection & ArkGridSection: branch switching, node selection, cores & threshold tabs', async ({
-    browser,
-  }) => {
-    const { context, page, collectors } = await openIsolatedContext(browser, {
-      width: 1280,
-      height: 800,
-    });
-
-    try {
-      await page.goto(`${BASE_URL}/#rs-222`, { waitUntil: 'networkidle' });
-      await waitForStableApp(page);
-
-      // Ark Passive: switch Evolution / Enlightenment / Leap and click nodes
-      const arkPassive = page.locator('#ark-passive');
-      await arkPassive.scrollIntoViewIfNeeded();
-      const inspector = arkPassive.locator(
-        'aside[aria-label="Инспектор выбранного узла Системы А.Р.К."]',
-      );
-
-      for (const branch of ['Экспансия', 'Прогресс', 'Становление']) {
-        const tab = arkPassive.getByRole('tab', { name: new RegExp(branch) });
-        await tab.click();
-        await expect(tab).toHaveAttribute('aria-selected', 'true');
-
-        const nodeButtons = arkPassive.locator('[role="tabpanel"] [role="button"][aria-pressed]');
-        const nodeCount = await nodeButtons.count();
-        expect(nodeCount).toBeGreaterThanOrEqual(2);
-
-        const targetNode = nodeButtons.nth(1);
-        const nodeLabel = (await targetNode.locator('span').first().innerText()).trim();
-        await targetNode.click();
-        await expect(targetNode).toHaveAttribute('aria-pressed', 'true');
-        await expect(inspector.locator('h3')).toContainText(nodeLabel);
-      }
-
-      // Ark Grid: click Order & Chaos cores and 10P/14P/17P/18-20P threshold tabs
-      const arkGrid = page.locator('#ark-grid');
-      await arkGrid.scrollIntoViewIfNeeded();
-      const coreInspector = arkGrid.locator(
-        'aside[aria-label="Детали выбранного ядра Созвездий А.Р.К."]',
-      );
-
-      const coreSockets = arkGrid.locator('[role="button"][aria-pressed]');
-      const coreCount = await coreSockets.count();
-      expect(coreCount).toBeGreaterThanOrEqual(4); // Order + Chaos cores
-
-      // Select second Order core and verify inspector updates
-      const secondCore = coreSockets.nth(1);
-      await secondCore.click();
-      await expect(secondCore).toHaveAttribute('aria-pressed', 'true');
-      await expect(coreInspector.locator('h3')).toBeVisible();
-
-      // Click threshold tabs (10P, 14P, 17P, 18–20P if present, Все пороги)
-      const thresholdGroup = coreInspector.getByRole('group', {
-        name: 'Симуляция порога очков Рунитов',
-      });
-      await expect(thresholdGroup).toBeVisible();
-      const thresholdButtons = thresholdGroup.getByRole('button');
-      const thresholdCount = await thresholdButtons.count();
-      expect(thresholdCount).toBeGreaterThanOrEqual(4);
-
-      for (let i = 1; i < thresholdCount; i += 1) {
-        const btn = thresholdButtons.nth(i);
-        await btn.click();
-        await expect(btn).toHaveAttribute('aria-pressed', 'true');
-      }
-
-      // Click a Chaos core (last socket)
-      const chaosCore = coreSockets.last();
-      await chaosCore.click();
-      await expect(chaosCore).toHaveAttribute('aria-pressed', 'true');
-      await expect(coreInspector).toContainText('Ядро Хаоса');
-
-      collectors.assertClean('ark-passive-and-grid');
-    } finally {
-      await context.close();
-    }
-  });
-
-  test('8. HypeRotationSimulator (RS Force/Exhaustion + SA Shen Z-finishers + Rotation Timeline)', async ({
-    browser,
-  }) => {
-    // Part A: RS Hype 3 200s Simulator & Rotation Timeline
-    const rsRun = await openIsolatedContext(browser, { width: 1280, height: 800 });
-    try {
-      await rsRun.page.goto(`${BASE_URL}/#rs-333`, { waitUntil: 'networkidle' });
-      await waitForStableApp(rsRun.page);
-
-      const rotSection = rsRun.page.locator('#rotations');
-      await rotSection.scrollIntoViewIfNeeded();
-
-      // Verify 200.0s initial budget -> cast Force skill (-20s) -> budget drops
-      const hypeBox = rotSection.locator('#hype');
-      await expect(hypeBox).toContainText('200.0 с / 200.0 с');
-      await hypeBox.getByRole('button', { name: /Умение Силы/ }).click();
-      await expect(hypeBox).toContainText('178.6 с / 200.0 с');
-
-      // RS 333 Triple Flash (+3s) refund
-      await hypeBox.getByRole('button', { name: 'Тройная вспышка (+3 с)' }).click();
-      await expect(hypeBox).toContainText('181.6 с / 200.0 с');
-
-      // Enter Exhaustion (X) -> Martial Art (-3.5%) reduces 50.0s -> 48.3s
-      await hypeBox.getByRole('button', { name: 'Усталость (X)' }).click();
-      await expect(hypeBox).toContainText('50.0 с / 50.0 с');
-      await hypeBox.getByRole('button', { name: /Обычное \(−3\.5%\)/ }).click();
-      await expect(hypeBox).toContainText('48.3 с / 50.0 с');
-
-      // Rotation Timeline Player: Play/Pause, Next, ArrowRight scrub
-      const playBtn = rotSection.getByRole('button', { name: 'Запуск' });
-      await playBtn.click();
-      const pauseBtn = rotSection.getByRole('button', { name: 'Пауза' });
-      await expect(pauseBtn).toBeVisible();
-      await pauseBtn.click();
-      await expect(playBtn).toBeVisible();
-
-      // Reset to step 1, click Next -> Step 2, then ArrowRight -> Step 3
-      await rotSection.getByRole('button', { name: 'Сбросить ротацию к началу' }).click();
-      await expect(rotSection).toContainText(/Шаг 1 из/);
-      await rotSection.getByRole('button', { name: 'Следующий шаг ротации' }).click();
-      await expect(rotSection).toContainText(/Шаг 2 из/);
-
-      const timelineRegion = rotSection.getByRole('region', { name: /Шкала ротации/ });
-      await timelineRegion.focus();
-      await rsRun.page.keyboard.press('ArrowRight');
-      await expect(rotSection).toContainText(/Шаг 3 из/);
-      await rsRun.page.keyboard.press('ArrowLeft');
-      await expect(rotSection).toContainText(/Шаг 2 из/);
-
-      rsRun.collectors.assertClean('hype-simulator-rs');
-    } finally {
-      await rsRun.context.close();
-    }
-
-    // Part B: SA (eo) Shen Gauge & 1/2/3-star Z-finishers
-    const saRun = await openIsolatedContext(browser, { width: 1280, height: 800 });
-    try {
-      await saRun.page.goto(`${BASE_URL}/#eo-222`, { waitUntil: 'networkidle' });
-      await waitForStableApp(saRun.page);
-
-      const rotSection = saRun.page.locator('#rotations');
-      await rotSection.scrollIntoViewIfNeeded();
-
-      // Starts at 1200 / 3000 -> cast Martial Art (+520) -> 1720 / 3000
-      await expect(rotSection).toContainText('1200 / 3000');
-      await rotSection.getByRole('button', { name: 'Обычное (+шэнь)' }).click();
-      await expect(rotSection).toContainText('1720 / 3000');
-
-      // Fill full gauge -> 3000 / 3000 -> execute Z (I), Z (II), Z (III) sequentially
-      await rotSection.getByRole('button', { name: 'Полная шкала (III)' }).click();
-      await expect(rotSection).toContainText('3000 / 3000');
-
-      await rotSection.getByRole('button', { name: 'Удар Z (I)' }).click();
-      await expect(rotSection.getByRole('button', { name: 'Удар Z (II)' })).toBeVisible();
-
-      await rotSection.getByRole('button', { name: 'Удар Z (II)' }).click();
-      await expect(rotSection.getByRole('button', { name: 'Удар Z (III)' })).toBeVisible();
-
-      await rotSection.getByRole('button', { name: 'Удар Z (III)' }).click();
-      // 3-star finisher resets Shen gauge to 0 / 3000
-      await expect(rotSection).toContainText('0 / 3000');
-      await expect(rotSection.getByRole('button', { name: 'Накопите шэнь для Z' })).toBeDisabled();
-
-      saRun.collectors.assertClean('shen-simulator-sa');
-    } finally {
-      await saRun.context.close();
-    }
-  });
-
-  test('9. BreakpointCalculator: live stat/gem/synergy recalculation with zero NaN', async ({
-    browser,
-  }) => {
-    const { context, page, collectors } = await openIsolatedContext(browser, {
-      width: 1280,
-      height: 800,
-    });
-
-    try {
-      await page.goto(`${BASE_URL}/#rs-111`, { waitUntil: 'networkidle' });
-      await waitForStableApp(page);
-
-      const calc = page.locator('#calculator');
-      await calc.scrollIntoViewIfNeeded();
-
-      const critReadout = calc.locator('div.font-tabular.text-3xl').first();
-      const initialCritText = (await critReadout.innerText()).trim();
-
-      // Increase Crit stat -> Crit % rises
-      const critInput = calc.getByLabel('Смертоносность', { exact: true });
-      await critInput.fill('1200');
-      await expect(critReadout).not.toHaveText(initialCritText);
-
-      // Change CD Gem level to 10 -> CooldownsPanel badge & values update
-      const cdSelect = calc.getByLabel(/Предвечного огня/);
-      const firstCdCell = calc.locator('table tbody tr').first().locator('td').nth(3);
-      const beforeGemCd = (await firstCdCell.innerText()).trim();
-      await cdSelect.selectOption('10');
-      await expect(calc).toContainText('КД-камень ур. 10');
-      await expect(firstCdCell).not.toHaveText(beforeGemCd);
-
-      // Toggle party crit synergy & speed buff chips
-      const synGroup = calc.getByRole('group', { name: 'Крит-синергия группы' });
-      const beforeSynCrit = (await critReadout.innerText()).trim();
-      await synGroup.getByRole('button', { name: '+20% (2)' }).click();
-      await expect(critReadout).not.toHaveText(beforeSynCrit);
-
-      const feastBtn = calc.getByRole('button', { name: 'Пир (+5% ск.)' });
-      const wasPressed = await feastBtn.getAttribute('aria-pressed');
-      await feastBtn.click();
-      await expect(feastBtn).toHaveAttribute('aria-pressed', wasPressed === 'true' ? 'false' : 'true');
-
-      // Assert zero NaN / Infinity inside calculator
-      const calcText = await calc.innerText();
-      expect(calcText).not.toMatch(/\bNaN\b|\bInfinity\b/);
-
-      collectors.assertClean('breakpoint-calculator');
-    } finally {
-      await context.close();
-    }
-  });
-
-  test('10. RaidTipsSection: category filtering', async ({ browser }) => {
-    const { context, page, collectors } = await openIsolatedContext(browser, {
-      width: 1280,
-      height: 800,
-    });
-
-    try {
-      await page.goto(`${BASE_URL}/#rs-111`, { waitUntil: 'networkidle' });
-      await waitForStableApp(page);
-
-      const tips = page.locator('#raid-tips');
-      await tips.scrollIntoViewIfNeeded();
-
-      const allCount = await tips.locator('article').count();
-      expect(allCount).toBeGreaterThanOrEqual(4);
-
-      const filterBar = tips.getByRole('group', {
-        name: 'Фильтр рейдовых советов по категории',
-      });
-      const mistakesBtn = filterBar.getByRole('button', { name: /^Частые ошибки/ });
-      await mistakesBtn.click();
-      await expect(mistakesBtn).toHaveAttribute('aria-pressed', 'true');
-
-      const mistakesCount = await tips.locator('article').count();
-      expect(mistakesCount).toBeGreaterThanOrEqual(1);
-      expect(mistakesCount).toBeLessThan(allCount);
-
-      await filterBar.getByRole('button', { name: /^Все/ }).click();
-      await expect(tips.locator('article')).toHaveCount(allCount);
-
-      collectors.assertClean('raid-tips');
-    } finally {
-      await context.close();
-    }
-  });
-
-  test('11. Visual Screenshot Capture for Art Direction Inspection (1280x800 & 375x812)', async ({
+  test('10. Visual Screenshot Capture for v2 Minimalist Review (1280x800 & 375x812)', async ({
     browser,
   }) => {
     test.skip(!SCREENSHOT_DIR, 'Set SCREENSHOT_DIR to capture visual verification screenshots');
@@ -895,117 +1127,157 @@ test.describe('Lost Ark RU Soulfist Interactive Raid Guide — E2E & Hallmark Ve
       fs.mkdirSync(EXTRA_SCREENSHOT_DIR, { recursive: true });
     }
 
-    // 1. RS Hero 1280x800 + Ark/Cores + Simulator/Calc (+ optional extra section views)
+    // 1. RS 111 Desktop 1280x800 views
     const rsRun = await openIsolatedContext(browser, { width: 1280, height: 800 });
     try {
       await rsRun.page.goto(`${BASE_URL}/#rs-111`, { waitUntil: 'networkidle' });
       await waitForStableApp(rsRun.page);
       await revealAndLoadAllImages(rsRun.page);
 
-      await rsRun.page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
+      // 1a. Compact Hero + upper Full Build Sheet on RS 111
+      await rsRun.page.evaluate(() =>
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }),
+      );
       await waitForStableApp(rsRun.page);
       await rsRun.page.screenshot({
-        path: path.join(SCREENSHOT_DIR, 'rs-hero-1280x800.png'),
+        path: path.join(SCREENSHOT_DIR, 'v2-rs-build-sheet-1280x800.png'),
         fullPage: false,
       });
 
-      // Scroll cleanly to #ark-grid heading (offset for sticky nav + breathing room)
+      // 1b. 2x4 Skills Grid + 11 Gems with Skill Icons + Right-rail Ark Passive & Ark Grid
       await rsRun.page.evaluate(() => {
-        const el = document.getElementById('ark-grid-heading');
-        if (el) {
-          const top = el.getBoundingClientRect().top + window.scrollY - 96;
+        const heading = Array.from(document.querySelectorAll('#skills h3')).find(
+          (h) => h.textContent?.trim() === 'Навыки и самоцветы',
+        );
+        const card = heading?.closest('.anikka-panel');
+        if (card) {
+          const top = Math.max(0, card.getBoundingClientRect().top + window.scrollY - 76);
           window.scrollTo({ top, behavior: 'instant' as ScrollBehavior });
         }
       });
       await waitForStableApp(rsRun.page);
       await rsRun.page.screenshot({
-        path: path.join(SCREENSHOT_DIR, 'ark-and-cores-1280x800.png'),
+        path: path.join(SCREENSHOT_DIR, 'v2-rs-skills-gems-1280x800.png'),
         fullPage: false,
       });
 
-      // Scroll cleanly to #hype simulator panel for simulator-calc-1280x800.png
+      // 1c. Minimalist Simulator & Breakpoint Calculator view
       await rsRun.page.evaluate(() => {
-        const el = document.getElementById('hype');
+        const el = document.getElementById('rotations');
         if (el) {
-          const top = el.getBoundingClientRect().top + window.scrollY - 88;
+          const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - 68);
           window.scrollTo({ top, behavior: 'instant' as ScrollBehavior });
         }
       });
       await waitForStableApp(rsRun.page);
       await rsRun.page.screenshot({
-        path: path.join(SCREENSHOT_DIR, 'simulator-calc-1280x800.png'),
+        path: path.join(SCREENSHOT_DIR, 'v2-sim-calc-1280x800.png'),
         fullPage: false,
       });
 
-      // Extra diagnostic views into scratch for thorough art-direction review
+      // Optional extra diagnostic frames for thorough visual review
       if (EXTRA_SCREENSHOT_DIR) {
-        const scrollTargets: Array<{ name: string; selector: string; offset: number }> = [
-          { name: 'rs-stats', selector: '#stats-engravings-heading', offset: 96 },
-          { name: 'rs-cores', selector: '#cores-heading', offset: 96 },
-          { name: 'rs-skills', selector: '#skills-gems-heading', offset: 96 },
-          { name: 'rs-ark-passive', selector: '#ark-passive-heading', offset: 96 },
-          { name: 'rs-timeline', selector: '[aria-label*="Шкала ротации"]', offset: 220 },
-          { name: 'rs-calculator', selector: '#calculator-heading', offset: 96 },
-          { name: 'rs-cooldowns', selector: '#calculator table', offset: 160 },
-          { name: 'rs-raid-tips', selector: '#raid-tips-heading', offset: 96 },
-          { name: 'rs-footer', selector: 'footer', offset: 200 },
+        const extraTargets: Array<{ name: string; fn: () => void }> = [
+          {
+            name: 'v2-rs-gems-arkgrid-1280x800.png',
+            fn: () => {
+              const heading = Array.from(document.querySelectorAll('#skills h3')).find(
+                (h) => h.textContent?.trim() === 'Самоцветы Т4',
+              );
+              const card = heading?.closest('.anikka-panel');
+              if (card) {
+                const top = Math.max(0, card.getBoundingClientRect().top + window.scrollY - 220);
+                window.scrollTo({ top, behavior: 'instant' as ScrollBehavior });
+              }
+            },
+          },
+          {
+            name: 'v2-rs-cores-1280x800.png',
+            fn: () => {
+              const el = document.getElementById('cores-heading');
+              if (el) {
+                const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - 84);
+                window.scrollTo({ top, behavior: 'instant' as ScrollBehavior });
+              }
+            },
+          },
+          {
+            name: 'v2-rs-calculator-1280x800.png',
+            fn: () => {
+              const el = document.getElementById('calculator-heading');
+              if (el) {
+                const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - 84);
+                window.scrollTo({ top, behavior: 'instant' as ScrollBehavior });
+              }
+            },
+          },
+          {
+            name: 'v2-rs-raid-tips-footer-1280x800.png',
+            fn: () => {
+              const el = document.getElementById('raid-tips-heading');
+              if (el) {
+                const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - 84);
+                window.scrollTo({ top, behavior: 'instant' as ScrollBehavior });
+              }
+            },
+          },
         ];
-        for (const target of scrollTargets) {
-          await rsRun.page.evaluate(({ selector, offset }) => {
-            const el = document.querySelector(selector);
-            if (el) {
-              const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - offset);
-              window.scrollTo({ top, behavior: 'instant' as ScrollBehavior });
-            }
-          }, target);
+
+        for (const target of extraTargets) {
+          await rsRun.page.evaluate(target.fn);
           await waitForStableApp(rsRun.page);
           await rsRun.page.screenshot({
-            path: path.join(EXTRA_SCREENSHOT_DIR, `${target.name}-1280x800.png`),
+            path: path.join(EXTRA_SCREENSHOT_DIR, target.name),
             fullPage: false,
           });
         }
       }
 
-      rsRun.collectors.assertClean('screenshots-rs');
+      rsRun.collectors.assertClean('screenshots-rs-v2');
     } finally {
       await rsRun.context.close();
     }
 
-    // 2. EO/SA Jade Hero 1280x800 (+ extra SA Shen simulator view)
+    // 2. EO/SA 222 Jade Minimalist Full Build Sheet 1280x800
     const eoRun = await openIsolatedContext(browser, { width: 1280, height: 800 });
     try {
       await eoRun.page.goto(`${BASE_URL}/#eo-222`, { waitUntil: 'networkidle' });
       await waitForStableApp(eoRun.page);
       await revealAndLoadAllImages(eoRun.page);
 
-      await eoRun.page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
+      await eoRun.page.evaluate(() =>
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }),
+      );
       await waitForStableApp(eoRun.page);
       await eoRun.page.screenshot({
-        path: path.join(SCREENSHOT_DIR, 'eo-hero-1280x800.png'),
+        path: path.join(SCREENSHOT_DIR, 'v2-eo-build-sheet-1280x800.png'),
         fullPage: false,
       });
 
       if (EXTRA_SCREENSHOT_DIR) {
         await eoRun.page.evaluate(() => {
-          const el = document.getElementById('rotations');
-          if (el) {
-            const top = el.getBoundingClientRect().top + window.scrollY - 64;
+          const heading = Array.from(document.querySelectorAll('#skills h3')).find(
+            (h) => h.textContent?.trim() === 'Навыки и самоцветы',
+          );
+          const card = heading?.closest('.anikka-panel');
+          if (card) {
+            const top = Math.max(0, card.getBoundingClientRect().top + window.scrollY - 76);
             window.scrollTo({ top, behavior: 'instant' as ScrollBehavior });
           }
         });
         await waitForStableApp(eoRun.page);
         await eoRun.page.screenshot({
-          path: path.join(EXTRA_SCREENSHOT_DIR, 'eo-rotations-1280x800.png'),
+          path: path.join(EXTRA_SCREENSHOT_DIR, 'v2-eo-skills-gems-1280x800.png'),
           fullPage: false,
         });
       }
 
-      eoRun.collectors.assertClean('screenshots-eo');
+      eoRun.collectors.assertClean('screenshots-eo-v2');
     } finally {
       await eoRun.context.close();
     }
 
-    // 3. Mobile RS 375x812
+    // 3. Mobile 375x812 responsive check
     const mobRun = await openIsolatedContext(browser, {
       width: 375,
       height: 812,
@@ -1015,15 +1287,35 @@ test.describe('Lost Ark RU Soulfist Interactive Raid Guide — E2E & Hallmark Ve
       await mobRun.page.goto(`${BASE_URL}/#rs-111`, { waitUntil: 'networkidle' });
       await waitForStableApp(mobRun.page);
       await revealAndLoadAllImages(mobRun.page);
-      await mobRun.page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
-      await waitForStableApp(mobRun.page);
 
+      await mobRun.page.evaluate(() =>
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }),
+      );
+      await waitForStableApp(mobRun.page);
       await mobRun.page.screenshot({
-        path: path.join(SCREENSHOT_DIR, 'mobile-rs-375x812.png'),
+        path: path.join(SCREENSHOT_DIR, 'v2-mobile-375x812.png'),
         fullPage: false,
       });
 
-      mobRun.collectors.assertClean('screenshots-mobile');
+      if (EXTRA_SCREENSHOT_DIR) {
+        await mobRun.page.evaluate(() => {
+          const heading = Array.from(document.querySelectorAll('#skills h3')).find(
+            (h) => h.textContent?.trim() === 'Самоцветы Т4',
+          );
+          const card = heading?.closest('.anikka-panel');
+          if (card) {
+            const top = Math.max(0, card.getBoundingClientRect().top + window.scrollY - 76);
+            window.scrollTo({ top, behavior: 'instant' as ScrollBehavior });
+          }
+        });
+        await waitForStableApp(mobRun.page);
+        await mobRun.page.screenshot({
+          path: path.join(EXTRA_SCREENSHOT_DIR, 'v2-mobile-gems-375x812.png'),
+          fullPage: false,
+        });
+      }
+
+      mobRun.collectors.assertClean('screenshots-mobile-v2');
     } finally {
       await mobRun.context.close();
     }

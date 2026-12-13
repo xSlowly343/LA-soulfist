@@ -2,14 +2,12 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
-  Flame,
   Gauge,
   Info,
   RotateCcw,
   SlidersHorizontal,
-  Sparkles,
 } from 'lucide-react';
-import type { BuildConfig, SpecProfile } from '@/types/soulfist';
+import type { BuildConfig, CoreId, SpecProfile } from '@/types/soulfist';
 import {
   ADRENALINE_CRIT_AT_FULL_STACKS,
   COMBAT_SPEED_CAP_PCT,
@@ -23,6 +21,7 @@ import {
   calculateSpeedMetrics,
   clamp,
   evaluateRsSwiftGemBreakpoint,
+  getT4GemIconKey,
   getT4GemTier,
   normalizeStatPctFactor,
   simulateRsExhaustion,
@@ -74,11 +73,25 @@ function hasMassIncreaseEngraving(build: BuildConfig): boolean {
   );
 }
 
+function getSaCoreSwiftAdvice(core: CoreId): string {
+  switch (core) {
+    case '222':
+      return 'Ядро SA 222 режет КД Обычных умений на −5% за каст: с пиром достаточно 1515–1600 Сноровки, остаток выгоднее вложить в Смертоносность.';
+    case '333':
+      return 'Ядро SA 333 требует 1800+ Сноровки и 17P Солнца + Луны для жёсткого 6-секундного цикла «Печати Двух Начал».';
+    case '111':
+    default:
+      return 'Ядро SA 111 возвращает +750 шэнь с I–II ступеней и снижает КД «Мерцающего шага» на 20%; 1805+ Сноровки держат кап 140% даже без пира.';
+  }
+}
+
 function buildInitialState(specProfile: SpecProfile, build: BuildConfig): CalcState {
   const isRs = build.spec === 'rs';
   const critStat = build.stats.crit || specProfile.calculatorDefaults.critStat || (isRs ? 650 : 600);
   const specializationStat =
-    build.stats.specialization || specProfile.calculatorDefaults.specializationStat || (isRs ? 1820 : 0);
+    build.stats.specialization ||
+    specProfile.calculatorDefaults.specializationStat ||
+    (isRs ? 1820 : 0);
   const swiftnessStat =
     build.stats.swiftness || specProfile.calculatorDefaults.swiftnessStat || (isRs ? 300 : 1800);
 
@@ -118,14 +131,13 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
   const [state, setState] = useState<CalcState>(() => buildInitialState(specProfile, build));
   const [activePresetId, setActivePresetId] = useState<string>('current-build');
 
-  // Re-sync smoothly when user changes Spec or Ark Grid core
   useEffect(() => {
     setState(buildInitialState(specProfile, build));
     setActivePresetId('current-build');
   }, [build.id, specProfile, build]);
 
   const presets = useMemo<PresetConfig[]>(() => {
-    const basePreset: PresetConfig = {
+    const currentBuildPreset: PresetConfig = {
       id: 'current-build',
       label: 'Текущая сборка',
       apply: () => buildInitialState(specProfile, build),
@@ -133,10 +145,10 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
 
     if (isRs) {
       return [
-        basePreset,
+        currentBuildPreset,
         {
           id: 'rs-gem8',
-          label: 'RS 8-е камни (300 Снор.)',
+          label: 'RS 8-е камни',
           apply: (prev) => ({
             ...prev,
             specializationStat: 1840,
@@ -149,7 +161,7 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
         },
         {
           id: 'rs-gem10',
-          label: 'RS 10-е камни (макс. крит)',
+          label: 'RS 10-е камни',
           apply: (prev) => ({
             ...prev,
             specializationStat: 1840,
@@ -165,10 +177,10 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
     }
 
     return [
-      basePreset,
+      currentBuildPreset,
       {
         id: 'sa-222-feast',
-        label: 'SA 222 (1550 Снор. + пир)',
+        label: 'SA 222 (1550 Снор.)',
         apply: (prev) => ({
           ...prev,
           critStat: 860,
@@ -263,8 +275,8 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
   const cdGemInfo = getT4GemTier(state.cdGemLevel);
   const dmgGemInfo = getT4GemTier(state.dmgGemLevel);
 
-  const cdGemIconKey = state.cdGemLevel >= 7 ? `t4-cd-${state.cdGemLevel}` : 't4-cd-7';
-  const dmgGemIconKey = state.dmgGemLevel >= 7 ? `t4-dmg-${state.dmgGemLevel}` : 't4-dmg-7';
+  const cdGemIconKey = getT4GemIconKey('cooldown', state.cdGemLevel);
+  const dmgGemIconKey = getT4GemIconKey('damage', state.dmgGemLevel);
 
   const saSwiftOptimal = state.swiftnessStat >= speedResult.swiftnessNeededForMsCap;
   const critScaleBase = Math.max(100, critResult.rawTotalPct);
@@ -273,75 +285,77 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
     <section
       id="calculator"
       aria-labelledby="calculator-heading"
-      className="mx-auto max-w-[1360px] px-4 py-14 sm:px-6 sm:py-20"
+      className="mx-auto max-w-[1360px] px-4 py-[var(--space-xl)] sm:px-6"
     >
-      <div className="anikka-divider mb-12" aria-hidden="true" />
+      <div className="anikka-divider mb-7" aria-hidden="true" />
 
-      <div className="mb-8 max-w-[760px]">
-        <h2
-          id="calculator-heading"
-          className="font-display-anikka text-[1.875rem] font-semibold leading-[1.12] text-[var(--color-ink)] sm:text-[2.25rem] lg:text-[2.5rem]"
-        >
-          Калькулятор брейкпоинтов Ки-мастера
-        </h2>
-        <p className="prose-measure mt-3 text-base leading-relaxed text-[var(--color-ink-2)]">
-          Точный расчёт шанса критического удара («Моргенштерн» и «Тупой шип»), мультипликативного снижения откатов с самоцветами Т4, капа «Неутомимого натиска» (140%) и брейкпоинтов Сноровки после реворка 16.09.2026.
-        </p>
-      </div>
-
-      <div className="space-y-6">
-        {/* Preset & Reset Controls Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Пресеты калькулятора">
-          {presets.map((preset) => {
-            const isSelected = activePresetId === preset.id;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() => {
-                  setState((prev) => preset.apply(prev));
-                  setActivePresetId(preset.id);
-                }}
-                className={`inline-flex h-11 max-w-full items-center overflow-hidden rounded-[var(--radius-sm)] border px-3.5 text-sm leading-7 font-medium whitespace-nowrap transition-colors duration-200 active:translate-y-px ${
-                  isSelected
-                    ? 'border-[var(--accent-border-strong)] bg-[var(--accent-muted)] text-[var(--color-ink)]'
-                    : 'border-[var(--color-rule)] bg-[var(--color-paper-2)] text-[var(--color-ink-2)] hover:border-[var(--border-strong)] hover:text-[var(--color-ink)]'
-                }`}
-              >
-                <span className="truncate">{preset.label}</span>
-              </button>
-            );
-          })}
+      {/* Compact Section Header & Presets Bar */}
+      <div className="mb-5 flex flex-col gap-3.5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <h2
+            id="calculator-heading"
+            className="font-display-anikka text-[1.75rem] font-semibold leading-[1.12] text-[var(--color-ink)] sm:text-[2.125rem] lg:text-[2.5rem]"
+          >
+            Калькулятор брейкпоинтов
+          </h2>
+          <p className="prose-measure mt-1.5 text-sm leading-relaxed text-[var(--color-ink-2)] sm:text-base">
+            Шанс крита, скорость бега и атаки, откаты умений с самоцветами Т4 для{' '}
+            {isRs ? 'RS' : 'SA'} {build.core}.
+          </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setState(buildInitialState(specProfile, build));
-            setActivePresetId('current-build');
-          }}
-          className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-4 text-sm leading-7 font-medium whitespace-nowrap text-[var(--color-ink)] transition-colors duration-200 hover:border-[var(--accent-border)] active:translate-y-px"
-        >
-          <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Сброс к сборке</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Пресеты калькулятора">
+            {presets.map((preset) => {
+              const isSelected = activePresetId === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    setState((prev) => preset.apply(prev));
+                    setActivePresetId(preset.id);
+                  }}
+                  className={`inline-flex h-11 items-center rounded-[var(--radius-sm)] border px-3 text-xs leading-7 font-medium whitespace-nowrap transition-colors duration-200 active:translate-y-px sm:text-sm ${
+                    isSelected
+                      ? 'border-[var(--accent-border-strong)] bg-[var(--accent-muted)] text-[var(--color-ink)]'
+                      : 'border-[var(--color-rule)] bg-[var(--color-paper-2)] text-[var(--color-ink-2)] hover:border-[var(--border-strong)] hover:text-[var(--color-ink)]'
+                  }`}
+                >
+                  <span>{preset.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setState(buildInitialState(specProfile, build));
+              setActivePresetId('current-build');
+            }}
+            className="inline-flex h-11 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-3 text-xs leading-7 font-medium whitespace-nowrap text-[var(--color-ink)] transition-colors duration-200 hover:border-[var(--accent-border)] active:translate-y-px sm:text-sm"
+          >
+            <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Сброс</span>
+          </button>
+        </div>
       </div>
 
-      {/* Main Two-Column Calculator Workspace */}
-      <div className="grid gap-6 xl:grid-cols-12">
-        {/* LEFT COLUMN: Inputs, Sliders, T4 Gems & Raid Toggles */}
-        <div className="anikka-panel space-y-6 p-4 sm:p-6 xl:col-span-5">
-          <div className="flex items-center gap-2.5 border-b border-[var(--color-rule)] pb-3.5">
-            <SlidersHorizontal className="h-5 w-5 text-[var(--color-accent)]" aria-hidden="true" />
-            <h3 className="font-display-anikka text-xl font-semibold text-[var(--color-ink)] sm:text-2xl">
+      {/* Main 2-Column Workspace: Inputs Left (5 cols), Live Crit + Speed + Cooldowns Right (7 cols) */}
+      <div className="grid items-start gap-5 xl:grid-cols-12">
+        {/* LEFT COLUMN: Compact Inputs */}
+        <div className="anikka-panel space-y-5 p-4 sm:p-5 xl:col-span-5">
+          <div className="flex items-center gap-2 border-b border-[var(--color-rule)] pb-3">
+            <SlidersHorizontal className="h-4 w-4 shrink-0 text-[var(--color-accent)]" aria-hidden="true" />
+            <h3 className="font-display-anikka text-lg font-semibold text-[var(--color-ink)] sm:text-xl">
               Параметры персонажа
             </h3>
           </div>
 
           {/* 3 Primary Combat Stats */}
-          <div className="space-y-4">
+          <div className="space-y-3.5">
             <StatSliderField
               id={`${uid}-crit`}
               label="Смертоносность"
@@ -356,11 +370,7 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
             <StatSliderField
               id={`${uid}-spec`}
               label="Мастерство"
-              hint={
-                isRs
-                  ? 'Усиливает все Умения Силы, Хайп 3 и Пробуждение'
-                  : 'В «Пути Отрешения» не используется (0)'
-              }
+              hint={isRs ? 'Усиливает Силу, Хайп 3 и V' : 'В SA не требуется (0)'}
               value={state.specializationStat}
               min={0}
               max={2200}
@@ -371,7 +381,7 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
             <StatSliderField
               id={`${uid}-swift`}
               label="Сноровка"
-              hint={`−${(state.swiftnessStat * swiftCdrFactorPct).toFixed(1)}% КД, +${speedResult.swiftSpeedBonusPct.toFixed(1)}% скорости`}
+              hint={`−${(state.swiftnessStat * swiftCdrFactorPct).toFixed(1)}% КД, +${speedResult.swiftSpeedBonusPct.toFixed(1)}% ск.`}
               value={state.swiftnessStat}
               min={0}
               max={2200}
@@ -381,25 +391,25 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
           </div>
 
           {/* T4 Gem Level Controls */}
-          <div className="space-y-4 border-t border-[var(--color-rule)] pt-5">
-            <h4 className="text-base font-semibold text-[var(--color-ink)]">
+          <div className="space-y-3 border-t border-[var(--color-rule)] pt-4">
+            <h4 className="text-sm font-semibold text-[var(--color-ink)]">
               Самоцветы 4-го ранга (Т4)
             </h4>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label
                   htmlFor={`${uid}-cd-gem`}
-                  className="mb-1.5 flex items-center gap-2 text-sm font-medium text-[var(--color-ink-2)]"
+                  className="mb-1.5 flex items-center gap-2 text-xs font-medium text-[var(--color-ink-2)] sm:text-sm"
                 >
-                  <GameIcon iconKey={cdGemIconKey} label="КД" category="gems" size={24} />
+                  <GameIcon iconKey={cdGemIconKey} label="КД" category="gems" size={22} />
                   <span>Предвечного огня (КД)</span>
                 </label>
                 <select
                   id={`${uid}-cd-gem`}
                   value={state.cdGemLevel}
                   onChange={(e) => updateField('cdGemLevel', Number(e.target.value) as T4GemLevel)}
-                  className="tabular-nums h-11 w-full rounded-[var(--radius-sm)] border border-[var(--color-muted)] bg-[var(--color-paper)] px-3 text-sm text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--color-focus)]"
+                  className="tabular-nums h-11 w-full rounded-[var(--radius-sm)] border border-[var(--color-muted)] bg-[var(--color-paper)] px-2.5 text-sm text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--color-focus)]"
                 >
                   {T4_GEM_TABLE.map((tier) => (
                     <option key={`cd-${tier.level}`} value={tier.level}>
@@ -408,23 +418,23 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
                   ))}
                 </select>
                 <p className="tabular-nums mt-1 text-xs text-[var(--color-muted)]">
-                  Базовая сила атаки: +{cdGemInfo.baseAtkPowerPct.toFixed(1)}%
+                  Баз. сила атаки: +{cdGemInfo.baseAtkPowerPct.toFixed(1)}%
                 </p>
               </div>
 
               <div>
                 <label
                   htmlFor={`${uid}-dmg-gem`}
-                  className="mb-1.5 flex items-center gap-2 text-sm font-medium text-[var(--color-ink-2)]"
+                  className="mb-1.5 flex items-center gap-2 text-xs font-medium text-[var(--color-ink-2)] sm:text-sm"
                 >
-                  <GameIcon iconKey={dmgGemIconKey} label="УР" category="gems" size={24} />
+                  <GameIcon iconKey={dmgGemIconKey} label="УР" category="gems" size={22} />
                   <span>Неумолимого рока (Урон)</span>
                 </label>
                 <select
                   id={`${uid}-dmg-gem`}
                   value={state.dmgGemLevel}
                   onChange={(e) => updateField('dmgGemLevel', Number(e.target.value) as T4GemLevel)}
-                  className="tabular-nums h-11 w-full rounded-[var(--radius-sm)] border border-[var(--color-muted)] bg-[var(--color-paper)] px-3 text-sm text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--color-focus)]"
+                  className="tabular-nums h-11 w-full rounded-[var(--radius-sm)] border border-[var(--color-muted)] bg-[var(--color-paper)] px-2.5 text-sm text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--color-focus)]"
                 >
                   {T4_GEM_TABLE.map((tier) => (
                     <option key={`dmg-${tier.level}`} value={tier.level}>
@@ -439,19 +449,20 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
             </div>
           </div>
 
-          {/* Adrenaline, Ark Passive & Party Crit Sources */}
-          <div className="space-y-4 border-t border-[var(--color-rule)] pt-5">
-            <h4 className="text-base font-semibold text-[var(--color-ink)]">
+          {/* Crit Sources & Engravings */}
+          <div className="space-y-3.5 border-t border-[var(--color-rule)] pt-4">
+            <h4 className="text-sm font-semibold text-[var(--color-ink)]">
               Источники крита и гравировки
             </h4>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label
                   htmlFor={`${uid}-adr-tier`}
-                  className="mb-1.5 block text-sm font-medium text-[var(--color-ink-2)]"
+                  className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-[var(--color-ink-2)] sm:text-sm"
                 >
-                  Адреналин (реликт Т4)
+                  <GameIcon iconKey="adrenaline" label="Адреналин" category="engravings" size={20} />
+                  <span>Адреналин (Т4)</span>
                 </label>
                 <select
                   id={`${uid}-adr-tier`}
@@ -459,7 +470,7 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
                   onChange={(e) =>
                     updateField('adrenalineRelicTier', Number(e.target.value) as AdrenalineRelicTier)
                   }
-                  className="tabular-nums h-11 w-full rounded-[var(--radius-sm)] border border-[var(--color-muted)] bg-[var(--color-paper)] px-3 text-sm text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--color-focus)]"
+                  className="tabular-nums h-11 w-full rounded-[var(--radius-sm)] border border-[var(--color-muted)] bg-[var(--color-paper)] px-2.5 text-sm text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--color-focus)]"
                 >
                   {([0, 1, 2, 3, 4] as const).map((tier) => (
                     <option key={`adr-${tier}`} value={tier}>
@@ -472,7 +483,7 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
               <div>
                 <label
                   htmlFor={`${uid}-adr-stacks`}
-                  className="mb-1.5 flex items-center justify-between text-sm font-medium text-[var(--color-ink-2)]"
+                  className="mb-1.5 flex items-center justify-between text-xs font-medium text-[var(--color-ink-2)] sm:text-sm"
                 >
                   <span>Стаки Адреналина</span>
                   <span className="font-tabular text-[var(--color-ink)]">
@@ -492,13 +503,14 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label
                   htmlFor={`${uid}-keen-sense`}
-                  className="mb-1.5 block text-sm font-medium text-[var(--color-ink-2)]"
+                  className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-[var(--color-ink-2)] sm:text-sm"
                 >
-                  Отточенные рефлексы (Т2)
+                  <GameIcon iconKey="keen-sense" label="Отточенные рефлексы" category="ark" size={20} />
+                  <span>Отточенные рефлексы</span>
                 </label>
                 <select
                   id={`${uid}-keen-sense`}
@@ -506,7 +518,7 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
                   onChange={(e) =>
                     updateField('keenSenseLevel', Number(e.target.value) as 0 | 1 | 2)
                   }
-                  className="tabular-nums h-11 w-full rounded-[var(--radius-sm)] border border-[var(--color-muted)] bg-[var(--color-paper)] px-3 text-sm text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--color-focus)]"
+                  className="tabular-nums h-11 w-full rounded-[var(--radius-sm)] border border-[var(--color-muted)] bg-[var(--color-paper)] px-2.5 text-sm text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--color-focus)]"
                 >
                   <option value={0}>0 ур. (+0%)</option>
                   <option value={1}>1 ур. (+4%)</option>
@@ -517,7 +529,7 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
               <div>
                 <label
                   htmlFor={`${uid}-gear-crit`}
-                  className="mb-1.5 block text-sm font-medium text-[var(--color-ink-2)]"
+                  className="mb-1.5 block text-xs font-medium text-[var(--color-ink-2)] sm:text-sm"
                 >
                   Браслет и кольца (крит %)
                 </label>
@@ -531,17 +543,17 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
                   onChange={(e) =>
                     updateField('gearExtraCritPct', clamp(Number(e.target.value), 0, 9.9))
                   }
-                  className="font-tabular h-11 w-full rounded-[var(--radius-sm)] border border-[var(--color-muted)] bg-[var(--color-paper)] px-3 text-sm text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--color-focus)]"
+                  className="font-tabular h-11 w-full rounded-[var(--radius-sm)] border border-[var(--color-muted)] bg-[var(--color-paper)] px-2.5 text-sm text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--color-focus)]"
                 />
               </div>
             </div>
 
             {/* Party Crit Synergy Selector */}
             <div>
-              <span className="mb-2 block text-sm font-medium text-[var(--color-ink-2)]">
+              <span className="mb-1.5 block text-xs font-medium text-[var(--color-ink-2)] sm:text-sm">
                 Крит-синергия группы
               </span>
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Крит-синергия группы">
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Крит-синергия группы">
                 {([0, 1, 2] as const).map((count) => {
                   const isActive = state.partyCritSynergies === count;
                   return (
@@ -550,7 +562,7 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
                       type="button"
                       aria-pressed={isActive}
                       onClick={() => updateField('partyCritSynergies', count)}
-                      className={`tabular-nums inline-flex h-11 items-center rounded-[var(--radius-sm)] border px-3.5 text-sm leading-7 font-medium whitespace-nowrap transition-colors duration-200 ${
+                      className={`tabular-nums inline-flex h-11 items-center rounded-[var(--radius-sm)] border px-3 text-xs leading-7 font-medium whitespace-nowrap transition-colors duration-200 sm:text-sm ${
                         isActive
                           ? 'border-[var(--accent-border-strong)] bg-[var(--accent-muted)] text-[var(--color-ink)]'
                           : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--border-strong)] hover:text-[var(--color-ink)]'
@@ -563,28 +575,28 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
               </div>
             </div>
 
-            {/* Raid Buffs & Toggles */}
-            <div className="border-t border-[var(--border-subtle)] pt-4">
-              <span className="mb-2.5 block text-sm font-medium text-[var(--color-ink-2)]">
-                Узлы А.Р.К., рейд-баффы и условия боя
+            {/* Raid Buffs & Conditions */}
+            <div className="border-t border-[var(--border-subtle)] pt-3.5">
+              <span className="mb-2 block text-xs font-medium text-[var(--color-ink-2)] sm:text-sm">
+                Баффы А.Р.К. и условия боя
               </span>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 <ToggleChip
-                  label="Становление (+10% крит)"
+                  label="Становление (+10%)"
                   pressed={state.enlightenmentCritEnabled}
                   onToggle={() =>
                     updateField('enlightenmentCritEnabled', !state.enlightenmentCritEnabled)
                   }
                 />
                 <ToggleChip
-                  label="Удар Т3 (+10% крит)"
+                  label="Удар Т3 (+10%)"
                   pressed={state.evoStrikeCritPct > 0}
                   onToggle={() =>
                     updateField('evoStrikeCritPct', state.evoStrikeCritPct > 0 ? 0 : 10)
                   }
                 />
                 <ToggleChip
-                  label="Эликсир Мастер (+7%)"
+                  label="Мастер (+7%)"
                   pressed={state.masterElixirEnabled}
                   onToggle={() => updateField('masterElixirEnabled', !state.masterElixirEnabled)}
                 />
@@ -599,46 +611,81 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
                   onToggle={() => updateField('hasFeast', !state.hasFeast)}
                 />
                 <ToggleChip
-                  label="Карающая длань (−10% АС)"
+                  label="Карающая (−10% АС)"
                   pressed={state.hasMassIncrease}
                   onToggle={() => updateField('hasMassIncrease', !state.hasMassIncrease)}
                 />
                 <ToggleChip
-                  label="Руна Раш (+16% ск.)"
+                  label="Руна Раш (+16%)"
                   pressed={state.rageRuneActive}
                   onToggle={() => updateField('rageRuneActive', !state.rageRuneActive)}
                 />
                 {isRs && (
                   <ToggleChip
-                    label="В 3-й ступени Силы"
+                    label="Хайп 3 (Z)"
                     pressed={state.inHype3}
                     onToggle={() => updateField('inHype3', !state.inHype3)}
                   />
                 )}
               </div>
             </div>
+
+            {/* RS Exhaustion Casts Input (lives cleanly with inputs) */}
+            {isRs && (
+              <div className="border-t border-[var(--border-subtle)] pt-3.5">
+                <label
+                  htmlFor={`${uid}-ex-casts`}
+                  className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[var(--color-ink)] sm:text-sm"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <GameIcon iconKey="end-hype" label="Усталость" size={20} />
+                    <span>Обычных умений в Усталости</span>
+                  </span>
+                  <span className="tabular-nums text-[var(--color-accent)]">
+                    {state.exhaustionMartialCasts} кастов
+                  </span>
+                </label>
+                <input
+                  id={`${uid}-ex-casts`}
+                  type="range"
+                  min={0}
+                  max={16}
+                  step={1}
+                  value={state.exhaustionMartialCasts}
+                  onChange={(e) => updateField('exhaustionMartialCasts', Number(e.target.value))}
+                  className="mt-1 h-10 w-full cursor-pointer accent-[var(--color-accent)]"
+                />
+                <div className="tabular-nums flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-ink-2)]">
+                  <span>База: {RS_EXHAUSTION_BASE_SEC}.0 с</span>
+                  <strong className="text-[var(--color-ink)]">
+                    Итог: {exhaustionSim.effectiveDurationSec.toFixed(1)} с (−
+                    {exhaustionSim.totalSavedSec.toFixed(1)} с)
+                  </strong>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Live Computed Results (Panels 1 & 2) */}
-        <div className="space-y-6 xl:col-span-7">
-          {/* PANEL 1: Total Crit Rate & Blunt Thorn / KBW Breakdown */}
-          <div className="anikka-panel space-y-4 p-4 sm:p-6">
+        {/* RIGHT COLUMN: Live Crit, Speed & Cooldowns Outputs */}
+        <div className="space-y-5 xl:col-span-7">
+          {/* OUTPUT 1: Total Crit Rate & Blunt Thorn / KBW */}
+          <div className="anikka-panel space-y-3.5 p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h3 className="font-display-anikka text-xl font-semibold text-[var(--color-ink)] sm:text-2xl">
-                  Итоговый шанс критического удара
+                <h3 className="font-display-anikka text-lg font-semibold text-[var(--color-ink)] sm:text-xl">
+                  Итоговый шанс крита
                 </h3>
-                <p className="mt-0.5 text-sm text-[var(--color-ink-2)]">
-                  Оценка под «Моргенштерн» и узел Т4 «Тупой шип» (порог 80%)
+                <p className="mt-0.5 text-xs text-[var(--color-ink-2)] sm:text-sm">
+                  Ориентиры под «Моргенштерн» (65%+) и «Тупой шип» (80%+)
                 </p>
               </div>
 
               <div className="text-right">
-                <div className="font-tabular text-3xl font-semibold text-[var(--color-ink)] sm:text-4xl">
+                <div className="font-tabular text-3xl font-semibold text-[var(--color-ink)]">
                   {critResult.rawTotalPct.toFixed(1)}%
                 </div>
-                <div className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-ink)]">
+                <div className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-ink)]">
                   {critResult.status === 'optimal' || critResult.status === 'blunt-thorn' ? (
                     <CheckCircle2
                       className="h-4 w-4 shrink-0 text-[var(--status-success)]"
@@ -660,10 +707,10 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
               </div>
             </div>
 
-            {/* Segmented Breakdown Bar with 65% and 80% Threshold Markers */}
-            <div className="relative pt-1">
+            {/* Segmented Breakdown Bar with 65% and 80% Markers */}
+            <div>
               <div
-                className="relative flex h-4 w-full overflow-hidden rounded-[var(--radius-xs)] border border-[var(--color-rule)] bg-[var(--color-paper)]"
+                className="relative flex h-3.5 w-full overflow-hidden rounded-[var(--radius-xs)] border border-[var(--color-rule)] bg-[var(--color-paper)]"
                 role="img"
                 aria-label={`Суммарный шанс крита ${critResult.rawTotalPct.toFixed(1)}%`}
               >
@@ -678,7 +725,6 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
                     }}
                   />
                 ))}
-                {/* 65% KBW min marker & 80% Blunt Thorn threshold marker */}
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-y-0 w-px bg-[var(--color-ink)] opacity-45"
@@ -690,7 +736,7 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
                   style={{ left: `${(80 / critScaleBase) * 100}%` }}
                 />
               </div>
-              <div className="mt-1.5 flex items-center justify-between text-xs text-[var(--color-muted)]">
+              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-xs text-[var(--color-muted)]">
                 <span className="font-tabular">0%</span>
                 <span className="tabular-nums">Моргенштерн 65%</span>
                 <span className="tabular-nums">Тупой шип 80%</span>
@@ -698,11 +744,11 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
               </div>
             </div>
 
-            {/* Itemized Legend */}
-            <dl className="grid grid-cols-1 gap-x-6 gap-y-2.5 border-y border-[var(--border-subtle)] py-3.5 sm:grid-cols-2">
+            {/* Compact Itemized Legend */}
+            <dl className="grid grid-cols-1 gap-x-5 gap-y-2 border-y border-[var(--border-subtle)] py-3 sm:grid-cols-2">
               {critResult.segments.map((seg) => (
-                <div key={`leg-${seg.id}`} className="flex items-center justify-between gap-3 text-sm">
-                  <dt className="flex min-w-0 items-center gap-2 text-[var(--color-ink-2)]">
+                <div key={`leg-${seg.id}`} className="flex items-center justify-between gap-2 text-sm">
+                  <dt className="flex items-center gap-2 text-[var(--color-ink-2)]">
                     <span
                       aria-hidden="true"
                       className="h-2.5 w-2.5 shrink-0 rounded-[2px]"
@@ -722,16 +768,15 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
             </p>
           </div>
 
-          {/* PANEL 2: Speeds, Raid Captain / Supersonic & Class Mechanics */}
-          <div className="anikka-panel space-y-5 p-4 sm:p-6">
-            <div className="flex items-center gap-2.5">
-              <Gauge className="h-5 w-5 text-[var(--color-accent)]" aria-hidden="true" />
-              <h3 className="font-display-anikka text-xl font-semibold text-[var(--color-ink)] sm:text-2xl">
-                Скорость, гравировки и механика специализации
+          {/* OUTPUT 2: Speeds, Raid Captain / Supersonic & Spec Breakpoint */}
+          <div className="anikka-panel space-y-4 p-4 sm:p-5">
+            <div className="flex items-center gap-2">
+              <Gauge className="h-4 w-4 shrink-0 text-[var(--color-accent)]" aria-hidden="true" />
+              <h3 className="font-display-anikka text-lg font-semibold text-[var(--color-ink)] sm:text-xl">
+                Скорость и брейкпоинт {isRs ? 'RS' : 'SA'} {build.core}
               </h3>
             </div>
 
-            {/* Move Speed & Attack Speed Meters */}
             <div className="grid gap-4 sm:grid-cols-2">
               <SpeedBar
                 label="Скорость передвижения"
@@ -751,9 +796,8 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
               />
             </div>
 
-            {/* Raid Captain & Supersonic Summary */}
-            <div className="grid gap-4 border-t border-[var(--border-subtle)] pt-4 sm:grid-cols-2">
-              <div className="space-y-1 text-sm">
+            <div className="grid gap-3.5 border-t border-[var(--border-subtle)] pt-3.5 sm:grid-cols-2">
+              <div className="space-y-1 text-xs sm:text-sm">
                 <div className="flex items-center gap-1.5 font-semibold text-[var(--color-ink)]">
                   {speedResult.msGapToCapPct === 0 ? (
                     <CheckCircle2
@@ -766,18 +810,18 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
                       aria-hidden="true"
                     />
                   )}
-                  <span>Кап «Неутомимого натиска» (140%)</span>
+                  <span>Кап бега (140%)</span>
                 </div>
                 <p className="text-[var(--color-ink-2)]">
-                  С текущими баффами нужно{' '}
+                  Нужно{' '}
                   <strong className="font-tabular text-[var(--color-ink)]">
                     {speedResult.swiftnessNeededForMsCap} Сноровки
                   </strong>{' '}
-                  для полного капа скорости бега.
+                  с текущими баффами.
                 </p>
               </div>
 
-              <div className="space-y-1 text-sm">
+              <div className="space-y-1 text-xs sm:text-sm">
                 <div className="flex items-center gap-1.5 font-semibold text-[var(--color-ink)]">
                   {speedResult.supersonicBothCapped ? (
                     <CheckCircle2
@@ -796,12 +840,10 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
               </div>
             </div>
 
-            {/* Spec-Specific Deep Breakpoint Readout */}
             {isRs ? (
-              <div className="space-y-4 border-t border-[var(--color-rule)] pt-4">
-                {/* RS Swiftness vs CD Gem Breakpoint */}
+              <div className="space-y-3 border-t border-[var(--color-rule)] pt-3.5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="space-y-1">
+                  <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-ink)]">
                       {rsSwiftBreakpoint.status === 'optimal' ? (
                         <CheckCircle2
@@ -815,74 +857,35 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
                         />
                       )}
                       <span>
-                        Брейкпоинт RS (Камень КД ур. {rsSwiftBreakpoint.cdGemLevel}):{' '}
-                        {rsSwiftBreakpoint.statusLabel}
+                        Сноровка под КД ур. {rsSwiftBreakpoint.cdGemLevel}: {rsSwiftBreakpoint.statusLabel}
                       </span>
                     </div>
-                    <p className="text-sm text-[var(--color-ink-2)]">{rsSwiftBreakpoint.advice}</p>
+                    <p className="text-xs leading-relaxed text-[var(--color-ink-2)] sm:text-sm">
+                      {rsSwiftBreakpoint.advice}
+                    </p>
                   </div>
-                  <span className="tabular-nums rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-2.5 py-1 text-xs font-medium text-[var(--color-seal)]">
-                    Цель: {rsSwiftBreakpoint.recommendedSwiftMin}–{rsSwiftBreakpoint.recommendedSwiftMax} Снор.
+                  <span className="tabular-nums shrink-0 rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-2.5 py-1 text-xs font-medium text-[var(--color-seal)]">
+                    Цель: {rsSwiftBreakpoint.recommendedSwiftMin}–{rsSwiftBreakpoint.recommendedSwiftMax}
                   </span>
                 </div>
 
-                <div className="border-l-2 border-[var(--color-seal)] bg-[var(--color-paper)] py-2.5 pr-3.5 pl-3 text-xs text-[var(--color-ink-2)]">
-                  <strong className="font-semibold text-[var(--color-ink)]">
-                    Экспансия Т1 под камень КД ур. {rsSwiftBreakpoint.cdGemLevel}:{' '}
-                  </strong>
-                  <span className="tabular-nums">{rsSwiftBreakpoint.evoT1SplitLabel}</span>
-                </div>
-
-                {/* RS Hype 3 200s Budget & Exhaustion Recovery Interactive Estimator */}
-                <div className="grid gap-4 border-t border-[var(--border-subtle)] pt-4 sm:grid-cols-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[var(--color-seal)] bg-[var(--color-paper)] py-2 pr-3 pl-3 text-xs text-[var(--color-ink-2)]">
                   <div>
-                    <div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--color-ink)]">
-                      <Flame className="h-4 w-4 text-[var(--color-accent)]" aria-hidden="true" />
-                      <span>Бюджет Хайпа 3 ({RS_HYPE3_MAX_SEC} с)</span>
-                    </div>
-                    <p className="mt-1 text-xs leading-relaxed text-[var(--color-ink-2)]">
-                      За одно окно помещается <strong className="font-tabular text-[var(--color-ink)]">8–9 Умений Силы</strong> (−20 с за каждый каст).
-                      {build.core === '333'
-                        ? ' В RS 333 каждое попадание «Тройной вспышкой» возвращает +3 с.'
-                        : ' Короткие перебежки 5–8 с больше не срывают цикл.'}
-                    </p>
+                    <strong className="font-semibold text-[var(--color-ink)]">Экспансия Т1: </strong>
+                    <span className="tabular-nums">{rsSwiftBreakpoint.evoT1SplitLabel}</span>
                   </div>
-
-                  <div>
-                    <label
-                      htmlFor={`${uid}-ex-casts`}
-                      className="flex items-center justify-between text-sm font-medium text-[var(--color-ink)]"
-                    >
-                      <span>Обычных умений в Усталости</span>
-                      <span className="tabular-nums text-[var(--color-accent)]">
-                        {state.exhaustionMartialCasts} кастов
-                      </span>
-                    </label>
-                    <input
-                      id={`${uid}-ex-casts`}
-                      type="range"
-                      min={0}
-                      max={16}
-                      step={1}
-                      value={state.exhaustionMartialCasts}
-                      onChange={(e) => updateField('exhaustionMartialCasts', Number(e.target.value))}
-                      className="mt-1 h-9 w-full cursor-pointer accent-[var(--color-accent)]"
-                    />
-                    <div className="tabular-nums flex items-center justify-between text-xs text-[var(--color-ink-2)]">
-                      <span>База: {RS_EXHAUSTION_BASE_SEC}.0 с</span>
-                      <strong className="text-[var(--color-ink)]">
-                        Итог: {exhaustionSim.effectiveDurationSec.toFixed(1)} с (−
-                        {exhaustionSim.totalSavedSec.toFixed(1)} с)
-                      </strong>
-                    </div>
-                  </div>
+                  <span className="inline-flex items-center gap-1.5 text-[var(--color-ink)]">
+                    <GameIcon iconKey="hype-3" label="Хайп 3" size={18} />
+                    <span className="tabular-nums">
+                      Бюджет {RS_HYPE3_MAX_SEC} с (~8–9 Силы)
+                    </span>
+                  </span>
                 </div>
               </div>
             ) : (
-              /* SA (spec === 'eo') Deep Breakpoint Readout */
-              <div className="space-y-3 border-t border-[var(--color-rule)] pt-4">
+              <div className="space-y-2.5 border-t border-[var(--color-rule)] pt-3.5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="space-y-1">
+                  <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-ink)]">
                       {saSwiftOptimal ? (
                         <CheckCircle2
@@ -895,54 +898,39 @@ export function BreakpointCalculator({ specProfile, build }: BreakpointCalculato
                           aria-hidden="true"
                         />
                       )}
-                      <span>
-                        Порог Сноровки «Пути Отрешения» ({build.core === 'base' ? 'База' : `SA ${build.core}`})
-                      </span>
+                      <span>Порог Сноровки SA {build.core}</span>
                     </div>
-                    <p className="text-sm text-[var(--color-ink-2)]">
-                      {build.core === '222'
-                        ? 'Ядро SA 222 режет КД Обычных умений на −5% за каждый каст — с пиром достаточно ~1515–1600 Сноровки, а остаток выгодно вложить в Смертоносность.'
-                        : build.core === '333'
-                          ? 'Ядро SA 333 требует стабильных 1800+ Сноровки и 17P Солнца + Луны для жёсткого 6-секундного цикла «Печати Двух Начал».'
-                          : 'При 1805+ Сноровки «Неутомимый натиск» держит 140% даже без пира, а ротация Обычных умений течёт без пауз.'}
+                    <p className="text-xs leading-relaxed text-[var(--color-ink-2)] sm:text-sm">
+                      {getSaCoreSwiftAdvice(build.core)}
                     </p>
                   </div>
-                  <span className="tabular-nums rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-2.5 py-1 text-xs font-medium text-[var(--color-accent)]">
-                    Шэнь: {SA_SHEN_BASE_GAIN_PCT}% базы
+                  <span className="tabular-nums inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-2.5 py-1 text-xs font-medium text-[var(--color-accent)]">
+                    <GameIcon iconKey="supreme-godfist" label="Шэнь" size={18} />
+                    <span>Шэнь {SA_SHEN_BASE_GAIN_PCT}%</span>
                   </span>
                 </div>
 
-                <div className="flex items-start gap-2.5 border-l-2 border-[var(--color-accent)] bg-[var(--color-paper)] py-2.5 pr-3.5 pl-3 text-xs text-[var(--color-ink-2)]">
-                  <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-accent)]" aria-hidden="true" />
-                  <p>
-                    Удары Отрешения (Шаг, Касание, Венец) дают{' '}
-                    <strong className="font-tabular text-[var(--color-ink)]">−{SA_SHEN_DR_PCT}%</strong>{' '}
-                    получаемого урона. Руна «Эйге» (Wealth) в SA не работает — используйте Агель, Рейде, Джар и Раш.
-                  </p>
+                <div className="border-l-2 border-[var(--color-accent)] bg-[var(--color-paper)] py-2 pr-3 pl-3 text-xs text-[var(--color-ink-2)]">
+                  Удары Отрешения (Шаг, Касание, Венец) дают{' '}
+                  <strong className="font-tabular text-[var(--color-ink)]">−{SA_SHEN_DR_PCT}%</strong>{' '}
+                  входящего урона; руна «Эйге» на шэнь не влияет.
                 </div>
               </div>
             )}
-
-            {specProfile.calculatorDefaults.specScalingNotes && (
-              <p className="border-t border-[var(--border-subtle)] pt-3 text-xs leading-relaxed text-[var(--color-muted)]">
-                {specProfile.calculatorDefaults.specScalingNotes}
-              </p>
-            )}
           </div>
-        </div>
-      </div>
 
-      {/* PANEL 3: Tracked Key Skills Cooldowns Matrix */}
-      <CooldownsPanel
-        trackedSkills={specProfile.calculatorDefaults.trackedSkills}
-        spec={build.spec}
-        core={build.core}
-        swiftness={state.swiftnessStat}
-        swiftnessCdrFactorPct={swiftCdrFactorPct}
-        cdGemLevel={state.cdGemLevel}
-        inHype3={state.inHype3}
-        hype3CdrPct={hype3CdrPct}
-      />
+          {/* OUTPUT 3: Tracked Key Skills Cooldowns Matrix */}
+          <CooldownsPanel
+            trackedSkills={specProfile.calculatorDefaults.trackedSkills}
+            spec={build.spec}
+            core={build.core}
+            swiftness={state.swiftnessStat}
+            swiftnessCdrFactorPct={swiftCdrFactorPct}
+            cdGemLevel={state.cdGemLevel}
+            inHype3={state.inHype3}
+            hype3CdrPct={hype3CdrPct}
+          />
+        </div>
       </div>
     </section>
   );
@@ -971,13 +959,13 @@ function StatSliderField({
 }: StatSliderFieldProps) {
   return (
     <div>
-      <div className="mb-1.5 flex items-baseline justify-between gap-2">
+      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
         <label htmlFor={id} className="text-sm font-medium text-[var(--color-ink)]">
           {label}
         </label>
         <span className="tabular-nums text-xs text-[var(--color-muted)]">{hint}</span>
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2.5">
         <input
           type="range"
           aria-label={`${label} (ползунок)`}
@@ -996,7 +984,7 @@ function StatSliderField({
           step={step}
           value={value}
           onChange={(e) => onChange(clamp(Number(e.target.value), min, max))}
-          className="font-tabular h-11 w-24 shrink-0 rounded-[var(--radius-sm)] border border-[var(--color-muted)] bg-[var(--color-paper)] px-2.5 text-right text-sm text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--color-focus)]"
+          className="font-tabular h-11 w-[84px] shrink-0 rounded-[var(--radius-sm)] border border-[var(--color-muted)] bg-[var(--color-paper)] px-2 text-right text-sm text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--color-focus)]"
         />
       </div>
     </div>
@@ -1015,7 +1003,7 @@ function ToggleChip({ label, pressed, onToggle }: ToggleChipProps) {
       type="button"
       aria-pressed={pressed}
       onClick={onToggle}
-      className={`inline-flex h-11 items-center rounded-[var(--radius-sm)] border px-3 text-xs leading-7 font-medium whitespace-nowrap transition-colors duration-200 active:translate-y-px ${
+      className={`inline-flex h-11 items-center rounded-[var(--radius-sm)] border px-2.5 text-xs leading-7 font-medium whitespace-nowrap transition-colors duration-200 active:translate-y-px ${
         pressed
           ? 'border-[var(--accent-border-strong)] bg-[var(--accent-muted)] text-[var(--color-ink)]'
           : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-muted)] hover:border-[var(--border-strong)] hover:text-[var(--color-ink)]'
@@ -1038,8 +1026,8 @@ function SpeedBar({ label, rawPct, cappedPct, subtext }: SpeedBarProps) {
   const fillRatio = clamp((cappedPct - 100) / 40, 0, 1);
 
   return (
-    <div className="space-y-2 border-b border-[var(--border-subtle)] pb-3 sm:border-b-0 sm:pb-0">
-      <div className="flex items-baseline justify-between gap-2">
+    <div className="space-y-1.5 border-b border-[var(--border-subtle)] pb-3 sm:border-b-0 sm:pb-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-sm font-medium text-[var(--color-ink)]">{label}</span>
         <span className="font-tabular text-base font-semibold text-[var(--color-ink)]">
           {cappedPct.toFixed(1)}%

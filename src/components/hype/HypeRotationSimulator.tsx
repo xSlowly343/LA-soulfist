@@ -1,4 +1,5 @@
 import type { BuildConfig, SpecProfile } from '@/types/soulfist';
+import { GameIcon } from './GameIcon';
 import { RsHypeSimulator } from './RsHypeSimulator';
 import { SaShenSimulator } from './SaShenSimulator';
 import { RotationTimelinePlayer } from './RotationTimelinePlayer';
@@ -9,9 +10,9 @@ export interface HypeRotationSimulatorProps {
 }
 
 /**
- * Combined flagship interactive module for Lost Ark RU Soulfist (post-Sept 16, 2026 rework):
- * - Part A: Spec-reactive Identity Simulator (RS 200s Hype 3 Budget vs SA Shen Gauge & 3 Z-Finishers)
- * - Part B: Step-by-step Interactive Rotation Timeline Player with synchronized inspector
+ * Compact minimalist module for Lost Ark RU Soulfist (post-Sept 16, 2026 rework):
+ * - `#hype`: Spec-reactive Identity Simulator (RS 200s Hype 3 Budget vs SA Shen Gauge & 3 Z-Finishers)
+ * - `#rotations`: Step-by-step Interactive Rotation Timeline Player with synchronized inspector
  */
 export function HypeRotationSimulator({ specProfile, build }: HypeRotationSimulatorProps) {
   const isRs = build.spec === 'rs';
@@ -20,30 +21,39 @@ export function HypeRotationSimulator({ specProfile, build }: HypeRotationSimula
     <section
       id="rotations"
       aria-labelledby="rotations-heading"
-      className="mx-auto max-w-[1360px] px-4 py-14 sm:px-6 sm:py-20"
+      className="mx-auto max-w-[1360px] px-4 py-[var(--space-xl)] sm:px-6"
     >
-      <div className="anikka-divider mb-12" aria-hidden="true" />
+      <div className="anikka-divider mb-7" aria-hidden="true" />
 
-      <div className="mb-8 max-w-[760px]">
-        <h2
-          id="rotations-heading"
-          className="font-display-anikka text-[1.875rem] font-semibold leading-[1.12] text-[var(--color-ink)] sm:text-[2.25rem] lg:text-[2.5rem]"
-        >
-          {isRs
-            ? 'Ступени Силы и ротации «Воплощения Силы»'
-            : 'Энергия шэнь и ротации «Пути Отрешения»'}
-        </h2>
-        <p className="prose-measure mt-3 text-base leading-relaxed text-[var(--color-ink-2)]">
-          {specProfile.identityMechanic ||
-            (isRs
-              ? 'Управляйте динамическим 200-секундным бюджетом 3-й ступени Силы, чередуйте Умения Силы и Обычные умения и отрабатывайте точный порядок кастов на интерактивном таймлайне.'
-              : 'Накапливайте энергию шэнь Обычными умениями без расхода ки и выстраивайте последовательность ударов Отрешения с −50% получаемого урона.')}
-        </p>
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h2
+            id="rotations-heading"
+            className="font-display-anikka text-[1.75rem] font-semibold leading-[1.12] text-[var(--color-ink)] sm:text-[2.125rem] lg:text-[2.5rem]"
+          >
+            {isRs ? 'Ступени Силы и ротации' : 'Энергия шэнь и ротации'}
+          </h2>
+          <p className="prose-measure mt-1.5 text-sm leading-relaxed text-[var(--color-ink-2)] sm:text-base">
+            {isRs
+              ? 'Динамический 200-секундный бюджет 3-й ступени Силы, сокращение Усталости и таймлайн кастов.'
+              : 'Набор энергии шэнь без затрат ки, серия ударов Отрешения (Z) и таймлайн кастов.'}
+          </p>
+        </div>
+
+        <span className="tabular-nums inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-3 py-1.5 text-xs font-medium text-[var(--color-ink)]">
+          <GameIcon
+            iconKey={isRs ? 'hype-3' : 'supreme-godfist'}
+            label={isRs ? '3-я ступень Силы' : 'Венец отступника'}
+            size={20}
+          />
+          <span>
+            {isRs ? 'RS' : 'SA'} Ядра {build.core}
+          </span>
+        </span>
       </div>
 
-      <div className="space-y-12">
-        {/* Part A: Spec-Reactive Identity Simulator */}
-        <div id="hype">
+      <div className="space-y-6">
+        <div id="hype" className="scroll-mt-24">
           {isRs ? (
             <RsHypeSimulator specProfile={specProfile} build={build} />
           ) : (
@@ -51,10 +61,7 @@ export function HypeRotationSimulator({ specProfile, build }: HypeRotationSimula
           )}
         </div>
 
-        <div className="anikka-divider" aria-hidden="true" />
-
-        {/* Part B: Step-by-Step Interactive Rotation Timeline Player */}
-        <div>
+        <div id="rotation-timeline" className="scroll-mt-24">
           <RotationTimelinePlayer build={build} />
         </div>
       </div>

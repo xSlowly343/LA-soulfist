@@ -108,7 +108,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     },
     iconKey: 'heavenly-spiral-palm',
     description:
-      'Умение Силы (Codex 24360), добавленное 16.09.2026 вместо удалённой «Мантры спасения/воздаяния». Главный burst-навык RS Base и RS 222.',
+      'Умение Силы (Codex 24360), добавленное 16.09.2026 вместо удалённой «Мантры спасения/воздаяния». Главный burst-навык RS 222 и RS 111.',
   },
   {
     id: 'gl-energy-blast',

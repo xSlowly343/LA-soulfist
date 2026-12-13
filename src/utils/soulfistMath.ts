@@ -78,6 +78,15 @@ export function getT4GemTier(level: number): T4GemTier {
 }
 
 /**
+ * Resolves the verified local icon key in `public/icons/manifest.json` (`gems` category)
+ * for a T4 Blazing (cooldown) or Doomfire (damage) gem level.
+ */
+export function getT4GemIconKey(type: 'damage' | 'cooldown', level: number): string {
+  const clampedIconTier = Math.round(clamp(level, 7, 10));
+  return type === 'cooldown' ? `t4-cd-${clampedIconTier}` : `t4-dmg-${clampedIconTier}`;
+}
+
+/**
  * Normalizes a stat-to-percent factor whether provided as percent-per-point
  * (e.g. 0.03578 or 0.02147) or fraction-per-point (e.g. 0.0003578 or 0.0002147).
  */
@@ -220,26 +229,26 @@ export function calculateCritBreakdown(input: CritCalculationInput): CritCalcula
   if (rawTotalPct > 100) {
     status = 'overcap';
     statusLabel = 'Перекап крита';
-    guidance = `Избыток +${overcapPct.toFixed(1)}% сверх 100%. Имеет смысл перенести часть Смертоносности в профильный стат или заменить «Отточенные рефлексы» на урон.`;
+    guidance = `Избыток +${overcapPct.toFixed(1)}% сверх 100%: перелейте часть Смертоносности в профильный стат или смените «Отточенные рефлексы».`;
   } else if (rawTotalPct > BLUNT_THORN_THRESHOLD_PCT) {
     status = 'blunt-thorn';
     statusLabel = 'Зона «Тупого шипа»';
-    guidance = `Сверхпорог +${bluntThornExcessPct.toFixed(1)}% выше 80% конвертируется узлом Т4 «Тупой шип» в экспансивный урон. «Моргенштерн» работает на полной отдаче.`;
+    guidance = `+${bluntThornExcessPct.toFixed(1)}% сверх 80% конвертируется узлом «Тупой шип» в экспансивный урон; «Моргенштерн» на полной отдаче.`;
   } else if (rawTotalPct >= KBW_OPTIMAL_MIN_CRIT_PCT) {
     status = 'optimal';
-    statusLabel = 'Оптимум под «Моргенштерн»';
+    statusLabel = 'Оптимум «Моргенштерна»';
     guidance =
-      'Идеальный диапазон (75–80%) для стабильных критов без перекапа. Для Т4 Экспансии хорошо подходят «Непоколебимый боец» (RS) или «Ураганная скорость» (SA).';
+      'Рабочий диапазон 75–80% без перекапа. Подходят «Непоколебимый боец» (RS) и «Ураганная скорость» (SA).';
   } else if (rawTotalPct >= KBW_MIN_CRIT_PCT) {
     status = 'viable';
     statusLabel = 'Рабочий порог';
     guidance =
-      'Минимальный порог окупаемости «Моргенштерна» (65%) пройден, но для стабильного крита ключевых бурстов желательно добрать до 75%+ за счёт синергии или узлов А.Р.К.';
+      'Порог «Моргенштерна» (65%) пройден; для стабильного бурста желательно добрать до 75%+ синергией или А.Р.К.';
   } else {
     status = 'low';
     statusLabel = 'Низкий шанс крита';
     guidance =
-      'Ниже 65% эффективность «Моргенштерна» ощутимо проседает. Проверьте стаки Адреналина, узел Т2 Становления (+10%) и партийную крит-синергию.';
+      'Ниже 65% «Моргенштерн» теряет отдачу. Проверьте стаки Адреналина, Становление Т2 (+10%) и крит-синергию группы.';
   }
 
   return {
@@ -299,6 +308,10 @@ const RS_111_AWAKENING_SKILLS = new Set([
   'supernova-purgation-ray',
   'spirit-bomb',
 ]);
+
+export function isAwakeningSkillId(skillId: string): boolean {
+  return RS_111_AWAKENING_SKILLS.has(skillId);
+}
 
 const SA_MARTIAL_CORE_SKILLS = new Set([
   'skysplitting-fist',
@@ -550,9 +563,9 @@ export function calculateSpeedMetrics(input: SpeedCalculationInput): SpeedCalcul
   let supersonicSummary: string;
   if (supersonicBothCapped) {
     supersonicSummary =
-      'Обе скорости достигли 140% — «Ураганная скорость» активирует полный пороговый бонус (до +24% экспансивного урона).';
+      'Обе скорости в капе 140%: «Ураганная скорость» даёт полный бонус (до +24% экспансивного урона).';
   } else if (msGapToCapPct === 0 && asGapToCapPct > 0) {
-    supersonicSummary = `Бег в капе 140%, но скорости атаки не хватает ${asGapToCapPct.toFixed(1)}% (влияние «Карающей длани» компенсирует руна «Раш» или выбор «Голема»).`;
+    supersonicSummary = `Бег в капе 140%, до капа скорости атаки не хватает ${asGapToCapPct.toFixed(1)}% (закрывается руной «Раш» или «Големом»).`;
   } else {
     supersonicSummary = `До двойного капа 140% не хватает ${msGapToCapPct.toFixed(1)}% бега и ${asGapToCapPct.toFixed(1)}% скорости атаки.`;
   }

@@ -10,11 +10,14 @@ export interface GameIconProps {
   size?: number;
   className?: string;
   priority?: boolean;
-  rounded?: 'sm' | 'md' | 'full';
+  rounded?: 'xs' | 'sm' | 'md' | 'full';
   decorative?: boolean;
+  borderColor?: string;
+  borderless?: boolean;
 }
 
 const RADIUS_CLASS: Record<NonNullable<GameIconProps['rounded']>, string> = {
+  xs: 'rounded-[var(--radius-xs)]',
   sm: 'rounded-[var(--radius-sm)]',
   md: 'rounded-[var(--radius-md)]',
   full: 'rounded-full',
@@ -33,6 +36,8 @@ export function GameIcon({
   priority = false,
   rounded = 'sm',
   decorative = false,
+  borderColor,
+  borderless = false,
 }: GameIconProps) {
   const { iconManifest } = useGuide();
   const resolvedSrc = getIconUrl(iconKey, category, iconManifest);
@@ -43,13 +48,18 @@ export function GameIcon({
   }, [resolvedSrc]);
 
   const radiusClass = RADIUS_CLASS[rounded];
+  const borderClass = borderless ? '' : 'border border-[var(--color-rule)]';
 
   if (resolvedSrc && failedSrc !== resolvedSrc) {
     return (
       <span
         aria-hidden={decorative || undefined}
-        className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden border border-[var(--color-rule)] bg-[var(--color-paper)] ${radiusClass} ${className}`}
-        style={{ width: size, height: size }}
+        className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden bg-[var(--color-paper)] ${borderClass} ${radiusClass} ${className}`}
+        style={{
+          width: size,
+          height: size,
+          borderColor: !borderless && borderColor ? borderColor : undefined,
+        }}
       >
         <img
           src={resolvedSrc}
@@ -67,7 +77,7 @@ export function GameIcon({
   }
 
   const fallback = getFallbackBadge(label, category);
-  const fontSize = Math.max(10, Math.round(size * 0.34));
+  const fontSize = Math.max(9, Math.round(size * 0.34));
 
   return (
     <span
@@ -82,7 +92,7 @@ export function GameIcon({
         lineHeight: 1,
         backgroundColor: fallback.surfaceColor,
         color: fallback.textColor,
-        borderColor: fallback.ringColor,
+        borderColor: borderColor ?? fallback.ringColor,
       }}
     >
       {fallback.initials}

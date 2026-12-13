@@ -31,11 +31,8 @@ import {
 } from '@/data';
 
 const OBSERVED_SECTION_IDS = [
-  'overview',
-  'cores',
   'skills',
-  'ark-passive',
-  'ark-grid',
+  'cores',
   'rotations',
   'calculator',
   'raid-tips',
@@ -46,7 +43,7 @@ const EASE_ANIKKA = [0.16, 1, 0.3, 1] as const;
 export default function App() {
   const { spec, core } = useGuide();
   const [glossaryOpen, setGlossaryOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState<string>('overview');
+  const [activeSection, setActiveSection] = useState<string>('skills');
 
   const rsProfile = useMemo(() => getSpecProfile('rs'), []);
   const eoProfile = useMemo(() => getSpecProfile('eo'), []);
@@ -56,37 +53,55 @@ export default function App() {
   const specBuilds = useMemo(() => getBuildsBySpec(spec), [spec]);
   const raidTips = useMemo(() => getRaidTips(spec, core), [spec, core]);
 
-  // Keep document title synchronized with active spec & core
+  // Keep document title synchronized with active spec & core (111 / 222 / 333)
   useEffect(() => {
-    const coreLabel = core === 'base' ? 'База Т4' : `Ядра ${core}`;
-    document.title = `Ки-мастер (${specProfile.name.ru}, ${coreLabel}) — Lost Ark RU`;
+    document.title = `Ки-мастер (${specProfile.name.ru}, Ядра ${core}) — Lost Ark RU`;
   }, [specProfile.name.ru, core]);
 
   // Track currently visible guide section for sticky navbar indicator
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
+    if (typeof window === 'undefined') {
       return;
+    }
+
+    const syncTopSection = () => {
+      if (window.scrollY < 260) {
+        setActiveSection('skills');
+      }
+    };
+
+    syncTopSection();
+    window.addEventListener('scroll', syncTopSection, { passive: true });
+
+    if (typeof IntersectionObserver === 'undefined') {
+      return () => window.removeEventListener('scroll', syncTopSection);
     }
 
     const elements = OBSERVED_SECTION_IDS.map((id) => document.getElementById(id)).filter(
       (el): el is HTMLElement => el !== null,
     );
 
-    if (elements.length === 0) return;
+    if (elements.length === 0) {
+      return () => window.removeEventListener('scroll', syncTopSection);
+    }
 
     const observer = new IntersectionObserver(
       (entries) => {
+        if (window.scrollY < 260) {
+          setActiveSection('skills');
+          return;
+        }
+
         const visible = entries
           .filter((entry) => entry.isIntersecting)
           .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
 
         if (visible.length > 0) {
-          const id = visible[0].target.id;
-          setActiveSection(id === 'ark-grid' ? 'ark-passive' : id);
+          setActiveSection(visible[0].target.id);
         }
       },
       {
-        rootMargin: '-22% 0px -62% 0px',
+        rootMargin: '-20% 0px -65% 0px',
         threshold: [0, 0.15, 0.4],
       },
     );
@@ -95,7 +110,10 @@ export default function App() {
       observer.observe(el);
     }
 
-    return () => observer.disconnect();
+    return () => {
+      window.removeEventListener('scroll', syncTopSection);
+      observer.disconnect();
+    };
   }, [activeBuild.id]);
 
   return (
@@ -110,6 +128,7 @@ export default function App() {
       />
 
       <main id="main" className="spec-ambient-backdrop">
+        {/* 1. Compact Hero + Stance / Core (111 | 222 | 333) Switcher */}
         <HeroBanner
           specProfile={specProfile}
           rsProfile={rsProfile}
@@ -119,17 +138,74 @@ export default function App() {
 
         <motion.div
           key={activeBuild.id}
-          initial={{ opacity: 0.92 }}
+          initial={{ opacity: 0.94 }}
           animate={{ opacity: 1 }}
-          transition={{ duration: 0.22, ease: EASE_ANIKKA }}
+          transition={{ duration: 0.2, ease: EASE_ANIKKA }}
         >
-          <SectionErrorBoundary sectionName="Характеристики и гравировки">
-            <RevealSection>
-              <StatsEngravingsSection build={activeBuild} specProfile={specProfile} />
-            </RevealSection>
-          </SectionErrorBoundary>
+          {/* 2. Flagship Mokitoki-Inspired Unified Full-Build Sheet */}
+          <section
+            id="skills"
+            aria-labelledby="build-sheet-heading"
+            className="mx-auto max-w-[1360px] px-4 pt-6 pb-10 sm:px-6 sm:pt-7 sm:pb-12"
+          >
+            <div className="mb-4 flex flex-col gap-1 md:flex-row md:items-baseline md:justify-between md:gap-6">
+              <h2
+                id="build-sheet-heading"
+                className="font-display-anikka text-2xl font-semibold leading-[1.12] text-[var(--color-ink)] sm:text-3xl lg:text-[2.5rem]"
+              >
+                {activeBuild.title}
+              </h2>
+              <p className="text-xs text-[var(--color-muted)] md:shrink-0">
+                {specProfile.archetype}
+              </p>
+            </div>
 
-          <SectionErrorBoundary sectionName="Матрица сборок и ядер">
+            {activeBuild.overview && (
+              <p className="prose-measure mb-5 text-sm leading-relaxed text-[var(--color-ink-2)]">
+                {activeBuild.overview}
+              </p>
+            )}
+
+            {/* Asymmetric 2-Column Full-Build Dashboard (~62% Left / ~38% Right) */}
+            <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)]">
+              {/* LEFT COLUMN (~62%): Stats + Engravings, 2x4 Skills + Inline Gems, 11 T4 Gems w/ Skill Icons */}
+              <div className="min-w-0 space-y-4">
+                <SectionErrorBoundary sectionName="Характеристики и гравировки">
+                  <StatsEngravingsSection
+                    build={activeBuild}
+                    specProfile={specProfile}
+                  />
+                </SectionErrorBoundary>
+
+                <SectionErrorBoundary sectionName="Навыки и самоцветы">
+                  <SkillsGemsSection build={activeBuild} />
+                </SectionErrorBoundary>
+              </div>
+
+              {/* RIGHT COLUMN (~38%): Compact Ark Passive + Compact Ark Grid stacked cleanly */}
+              <div className="min-w-0 space-y-4">
+                <SectionErrorBoundary sectionName="Система А.Р.К.">
+                  <ArkPassiveSection
+                    arkPassive={activeBuild.arkPassive}
+                    buildTitle={activeBuild.title}
+                    compact
+                  />
+                </SectionErrorBoundary>
+
+                <SectionErrorBoundary sectionName="Созвездия А.Р.К.">
+                  <ArkGridSection
+                    arkGrid={activeBuild.arkGrid}
+                    spec={spec}
+                    core={core}
+                    compact
+                  />
+                </SectionErrorBoundary>
+              </div>
+            </div>
+          </section>
+
+          {/* 3. Compact Core Comparison Matrix (111 / 222 / 333) */}
+          <SectionErrorBoundary sectionName="Сравнение ядер 111 / 222 / 333">
             <RevealSection>
               <div className="mx-auto max-w-[1360px] px-4 sm:px-6">
                 <div className="anikka-divider" aria-hidden="true" />
@@ -142,49 +218,21 @@ export default function App() {
             </RevealSection>
           </SectionErrorBoundary>
 
-          <SectionErrorBoundary sectionName="Умения, триподы, руны и самоцветы">
-            <RevealSection>
-              <SkillsGemsSection build={activeBuild} />
-            </RevealSection>
-          </SectionErrorBoundary>
-
-          <SectionErrorBoundary sectionName="Система А.Р.К.">
-            <RevealSection preserveSticky>
-              <div className="mx-auto max-w-[1360px] px-4 sm:px-6">
-                <div className="anikka-divider" aria-hidden="true" />
-              </div>
-              <ArkPassiveSection
-                arkPassive={activeBuild.arkPassive}
-                buildTitle={activeBuild.title}
-              />
-            </RevealSection>
-          </SectionErrorBoundary>
-
-          <SectionErrorBoundary sectionName="Созвездия А.Р.К.">
-            <RevealSection preserveSticky>
-              <div className="mx-auto max-w-[1360px] px-4 sm:px-6">
-                <div className="anikka-divider" aria-hidden="true" />
-              </div>
-              <ArkGridSection
-                arkGrid={activeBuild.arkGrid}
-                spec={spec}
-                core={core}
-              />
-            </RevealSection>
-          </SectionErrorBoundary>
-
+          {/* 4. Compact Hype / Shen Simulator & Step-by-Step Rotations */}
           <SectionErrorBoundary sectionName="Симулятор механики и ротации">
             <RevealSection>
               <HypeRotationSimulator specProfile={specProfile} build={activeBuild} />
             </RevealSection>
           </SectionErrorBoundary>
 
+          {/* 5. Compact Breakpoint Calculator */}
           <SectionErrorBoundary sectionName="Калькулятор брейкпоинтов">
             <RevealSection>
               <BreakpointCalculator specProfile={specProfile} build={activeBuild} />
             </RevealSection>
           </SectionErrorBoundary>
 
+          {/* 6. Compact Raid Tips */}
           <SectionErrorBoundary sectionName="Рейдовые советы">
             <RevealSection>
               <RaidTipsSection tips={raidTips} spec={spec} core={core} />

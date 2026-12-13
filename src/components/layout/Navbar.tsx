@@ -9,10 +9,8 @@ export interface NavSectionItem {
 }
 
 export const NAV_SECTIONS: readonly NavSectionItem[] = [
-  { id: 'overview', label: 'Обзор' },
+  { id: 'skills', label: 'Билд' },
   { id: 'cores', label: 'Ядра' },
-  { id: 'skills', label: 'Умения' },
-  { id: 'ark-passive', label: 'А.Р.К.' },
   { id: 'rotations', label: 'Ротации' },
   { id: 'calculator', label: 'Калькулятор' },
   { id: 'raid-tips', label: 'Рейды' },
@@ -112,16 +110,16 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
           {/* Brand mark */}
           <a
             href="#overview"
-            className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-[var(--radius-sm)] py-1.5 text-[var(--color-ink)] transition-colors duration-[var(--dur-short)] hover:text-[var(--color-accent)]"
+            className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-[var(--radius-sm)] py-1 text-[var(--color-ink)] transition-colors duration-[var(--dur-short)] hover:text-[var(--color-accent)]"
           >
             <GameIcon
               iconKey="class-soulfist"
               category="skills"
               label="Эмблема Ки-мастера"
-              size={34}
+              size={30}
               priority
             />
-            <span className="font-display-anikka text-xl font-semibold leading-none text-[var(--color-ink)]">
+            <span className="font-display-anikka text-lg font-semibold leading-none text-[var(--color-ink)] sm:text-xl">
               Ки-мастер
             </span>
           </a>
@@ -129,7 +127,7 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
           {/* Primary desktop section links */}
           <nav
             aria-label="Разделы руководства"
-            className="hidden xl:flex xl:items-center xl:gap-1"
+            className="hidden lg:flex lg:items-center lg:gap-1"
           >
             {NAV_SECTIONS.map((item) => {
               const isCurrent = activeSection === item.id;
@@ -138,7 +136,7 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
                   key={item.id}
                   href={`#${item.id}`}
                   aria-current={isCurrent ? 'location' : undefined}
-                  className={`inline-flex items-center whitespace-nowrap rounded-[var(--radius-sm)] px-3 py-2 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)] ${
+                  className={`inline-flex items-center whitespace-nowrap rounded-[var(--radius-sm)] px-3 py-1.5 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)] ${
                     isCurrent
                       ? 'bg-[var(--accent-muted)] text-[var(--color-ink)]'
                       : 'text-[var(--color-ink-2)] hover:bg-[var(--color-paper-3)] hover:text-[var(--color-ink)]'
@@ -151,17 +149,15 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
           </nav>
 
           {/* Right control cluster */}
-          <div className="flex shrink-0 items-center gap-2">
-            {/* Compact active build indicator */}
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {/* Compact active spec/core pill */}
             <a
               href="#overview"
               aria-label={`Активная сборка: ${spec === 'rs' ? 'Воплощение Силы' : 'Путь Отрешения'}, ядра ${coreShort}`}
-              className="hidden sm:inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] border border-[var(--accent-border)] bg-[var(--accent-muted)] px-3 py-1.5 text-sm font-medium leading-6 text-[var(--color-ink)] transition-colors duration-[var(--dur-short)] hover:border-[var(--accent-border-strong)]"
+              className="hidden sm:inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] border border-[var(--accent-border)] bg-[var(--accent-muted)] px-2.5 py-1 text-xs font-medium leading-6 text-[var(--color-ink)] transition-colors duration-[var(--dur-short)] hover:border-[var(--accent-border-strong)]"
             >
               <span className="font-semibold text-[var(--color-accent)]">{specShort}</span>
-              <span
-                className="border-l border-[var(--accent-border)] pl-1.5 font-tabular text-xs text-[var(--color-ink)]"
-              >
+              <span className="border-l border-[var(--accent-border)] pl-1.5 font-tabular text-xs text-[var(--color-ink)]">
                 {coreShort}
               </span>
             </a>
@@ -172,7 +168,7 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
               onClick={toggleShowEnTerms}
               aria-pressed={showEnTerms}
               aria-label="Переключить отображение английских терминов"
-              className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border px-3 py-2 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px ${
+              className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border px-2.5 py-1.5 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px sm:px-3 ${
                 showEnTerms
                   ? 'border-[var(--accent-border-strong)] bg-[var(--accent-muted)] text-[var(--color-ink)]'
                   : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--accent-border)] hover:text-[var(--color-ink)]'
@@ -189,7 +185,7 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
             <button
               type="button"
               onClick={onOpenGlossary}
-              className="hidden md:inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-3 py-2 text-sm font-medium leading-6 text-[var(--color-ink-2)] transition-colors duration-[var(--dur-short)] hover:border-[var(--accent-border)] hover:text-[var(--color-ink)] active:translate-y-px"
+              className="hidden md:inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-3 py-1.5 text-sm font-medium leading-6 text-[var(--color-ink-2)] transition-colors duration-[var(--dur-short)] hover:border-[var(--accent-border)] hover:text-[var(--color-ink)] active:translate-y-px"
             >
               <BookOpen className="h-4 w-4 shrink-0 text-[var(--color-seal)]" aria-hidden="true" />
               <span>Словарь</span>
@@ -200,7 +196,7 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
               type="button"
               onClick={handleShareClick}
               aria-label="Скопировать ссылку на текущую сборку"
-              className={`hidden sm:inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border px-3 py-2 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px ${
+              className={`hidden sm:inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border px-3 py-1.5 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px ${
                 copied
                   ? 'border-[var(--accent-border-strong)] bg-[var(--accent-muted)] text-[var(--color-ink)]'
                   : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--accent-border)] hover:text-[var(--color-ink)]'
@@ -217,7 +213,7 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
               <span>{copied ? 'Скопировано' : 'Ссылка'}</span>
             </button>
 
-            {/* Mobile & compact laptop drawer toggle */}
+            {/* Mobile & tablet drawer toggle */}
             <button
               ref={menuButtonRef}
               type="button"
@@ -225,7 +221,7 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
               aria-expanded={drawerOpen}
               aria-controls="mobile-guide-nav"
               aria-label={drawerOpen ? 'Закрыть меню навигации' : 'Открыть меню навигации'}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-2.5 py-2 text-sm font-medium leading-6 text-[var(--color-ink)] transition-colors duration-[var(--dur-short)] hover:border-[var(--accent-border)] active:translate-y-px xl:hidden"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-2.5 py-2 text-sm font-medium leading-6 text-[var(--color-ink)] transition-colors duration-[var(--dur-short)] hover:border-[var(--accent-border)] active:translate-y-px lg:hidden"
             >
               {drawerOpen ? (
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -245,7 +241,7 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
       {/* Mobile / tablet slide-down navigation drawer */}
       {drawerOpen && (
         <div
-          className="fixed inset-x-0 bottom-0 xl:hidden"
+          className="fixed inset-x-0 bottom-0 lg:hidden"
           style={{ top: 'var(--nav-height)', zIndex: 'var(--z-dropdown)' }}
         >
           <div
@@ -261,7 +257,7 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
             <div className="mx-auto max-w-[1360px]">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-rule)] pb-3">
                 <div className="flex items-center gap-2 text-sm text-[var(--color-ink-2)]">
-                  <span>Активная сборка:</span>
+                  <span>Сборка:</span>
                   <span className="font-semibold text-[var(--color-accent)]">
                     {spec === 'rs' ? 'Воплощение Силы' : 'Путь Отрешения'}
                   </span>
@@ -271,7 +267,7 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
                 </div>
               </div>
 
-              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                 {NAV_SECTIONS.map((item) => {
                   const isCurrent = activeSection === item.id;
                   return (
