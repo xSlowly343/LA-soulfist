@@ -109,7 +109,10 @@
       "cd-engraving": "./icons/engravings/cursed-doll.webp",
       "rs": "./icons/engravings/robust-spirit.webp",
       "eo": "./icons/engravings/energy-overflow.webp",
-      "sa": "./icons/engravings/supreme-art.png"
+      "sa": "./icons/engravings/supreme-art.png",
+      "preemptive-strike": "./icons/engravings/preemptive-strike.webp",
+      "contender": "./icons/engravings/contender.webp",
+      "magick-stream": "./icons/engravings/magick-stream.webp"
     },
     "runes": {
       "bleed": "./icons/runes/bleed.webp",
@@ -300,7 +303,13 @@
       "leap-show-of-might": "./icons/ark/leap-show-of-might.png",
       "show-of-might": "./icons/ark/leap-show-of-might.png",
       "leap-rapid-recovery": "./icons/ark/leap-rapid-recovery.png",
-      "rapid-recovery": "./icons/ark/leap-rapid-recovery.png"
+      "rapid-recovery": "./icons/ark/leap-rapid-recovery.png",
+      "evo-boundless-power": "./icons/ark/evo-boundless-power.png",
+      "boundless-power": "./icons/ark/evo-boundless-power.png",
+      "pantheon-spreading-mist": "./icons/ark/pantheon-spreading-mist.png",
+      "pantheon-blazing-sun": "./icons/ark/pantheon-blazing-sun.png",
+      "pantheon-rhythmic-tide": "./icons/ark/pantheon-rhythmic-tide.png",
+      "pantheon-energy-release": "./icons/ark/pantheon-energy-release.png"
     }
   },
   "icons": {
@@ -418,6 +427,12 @@
     "engravings/super-charge": "./icons/engravings/super-charge.webp",
     "supreme-art": "./icons/engravings/supreme-art.png",
     "engravings/supreme-art": "./icons/engravings/supreme-art.png",
+    "preemptive-strike": "./icons/engravings/preemptive-strike.webp",
+    "engravings/preemptive-strike": "./icons/engravings/preemptive-strike.webp",
+    "contender": "./icons/engravings/contender.webp",
+    "engravings/contender": "./icons/engravings/contender.webp",
+    "magick-stream": "./icons/engravings/magick-stream.webp",
+    "engravings/magick-stream": "./icons/engravings/magick-stream.webp",
     "bleed": "./icons/runes/bleed.webp",
     "runes/bleed": "./icons/runes/bleed.webp",
     "conviction": "./icons/runes/conviction.webp",
@@ -816,7 +831,19 @@
     "leap-rapid-recovery": "./icons/ark/leap-rapid-recovery.png",
     "ark/leap-rapid-recovery": "./icons/ark/leap-rapid-recovery.png",
     "rapid-recovery": "./icons/ark/leap-rapid-recovery.png",
-    "ark/rapid-recovery": "./icons/ark/leap-rapid-recovery.png"
+    "ark/rapid-recovery": "./icons/ark/leap-rapid-recovery.png",
+    "evo-boundless-power": "./icons/ark/evo-boundless-power.png",
+    "ark/evo-boundless-power": "./icons/ark/evo-boundless-power.png",
+    "boundless-power": "./icons/ark/evo-boundless-power.png",
+    "ark/boundless-power": "./icons/ark/evo-boundless-power.png",
+    "pantheon-spreading-mist": "./icons/ark/pantheon-spreading-mist.png",
+    "ark/pantheon-spreading-mist": "./icons/ark/pantheon-spreading-mist.png",
+    "pantheon-blazing-sun": "./icons/ark/pantheon-blazing-sun.png",
+    "ark/pantheon-blazing-sun": "./icons/ark/pantheon-blazing-sun.png",
+    "pantheon-rhythmic-tide": "./icons/ark/pantheon-rhythmic-tide.png",
+    "ark/pantheon-rhythmic-tide": "./icons/ark/pantheon-rhythmic-tide.png",
+    "pantheon-energy-release": "./icons/ark/pantheon-energy-release.png",
+    "ark/pantheon-energy-release": "./icons/ark/pantheon-energy-release.png"
   },
   "missing": []
 }

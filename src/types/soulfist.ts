@@ -14,8 +14,175 @@ export type GuideSectionId =
   | 'ark-passive'
   | 'ark-grid'
   | 'rotations'
-  | 'hype'
-  | 'raid-tips';
+  | 'raid-tips'
+  | 'pantheon-chaos'
+  | 'codes';
+
+export type EvolutionT5Id = 'war-flame' | 'boundless-power';
+
+export interface BuildCodeVariant {
+  id: string;
+  /** Короткое название варианта, например «111», «Пламя войны», «Безграничная мощь», «Пантеон» */
+  label: string;
+  /** Вариант Ст. 5 Экспансии (для сборок SA 222 и SA 333) */
+  evoT5?: EvolutionT5Id;
+  /** Точный 128-символьный hex-код импорта сборки в игре */
+  code: string;
+  /** Ник автора сборки */
+  author: string;
+  /** Ссылка на сообщение автора в Discord с пояснениями */
+  authorDiscordUrl: string;
+  /** Опциональная ссылка на гайд или видео */
+  guideLabel?: string;
+  guideUrl?: string;
+  /** Краткая заметка о варианте */
+  note?: string;
+}
+
+export interface EvolutionT5VariantData {
+  id: EvolutionT5Id;
+  /** Официальное RU-название узла Ст. 5 Экспансии */
+  label: string;
+  /** Полный узел Ст. 5 Экспансии для подстановки в дерево А.Р.К. */
+  node: ArkPassiveNode;
+  /** Краткое пояснение в 1 предложение — когда выбирать этот вариант */
+  whenToPick: string;
+  /** Рекомендация по характеристикам и гравировкам */
+  statNote: string;
+  /** Порог шанса крита и стабильность урона */
+  critNote?: string;
+}
+
+export type ExternalResourceKind = 'doc' | 'board' | 'guide' | 'video' | 'discord';
+
+export interface ExternalResource {
+  id: string;
+  title: string;
+  shortTitle: string;
+  kind: ExternalResourceKind;
+  sourceLabel: string;
+  description: string;
+  url: string;
+}
+
+export interface BuildCodeGroupItem {
+  id: string;
+  spec?: SpecId;
+  core?: CoreId;
+  badge: string;
+  title: string;
+  variants: BuildCodeVariant[];
+  unavailableNote?: string;
+  choiceGuideLabel?: string;
+  choiceGuideUrl?: string;
+}
+
+export interface BuildCodeGroup {
+  id: 'rs' | 'eo' | 'pantheon';
+  title: string;
+  subtitle: string;
+  items: BuildCodeGroupItem[];
+}
+
+export interface PantheonSkillItem {
+  id: string;
+  name: LocalizedName;
+  iconKey: string;
+  slotLabel: string;
+  tripodCode?: string;
+  tripods?: string[];
+  role: string;
+  highlight?: boolean;
+}
+
+export interface PantheonSphereItem {
+  id: string;
+  name: string;
+  iconKey: string;
+  seasonLabel: string;
+  isRecommended?: boolean;
+  badgeLabel?: string;
+  effect: string;
+}
+
+export interface PantheonRegaliaNote {
+  name: string;
+  summary: string;
+  highlight?: boolean;
+}
+
+export interface PantheonBuildData {
+  title: string;
+  subtitle: string;
+  overview: string;
+  disabledSystemsNote: string;
+  regaliaSummary: string;
+  regaliaNotes: PantheonRegaliaNote[];
+  buildCode: BuildCodeVariant;
+  skills: PantheonSkillItem[];
+  rotationTips: string[];
+  elysiumNote: string;
+  spheres: PantheonSphereItem[];
+}
+
+export interface ChaosTripodVariant {
+  id: '3-1-2' | '3-3-2' | '1-3-2';
+  code: '3-1-2' | '3-3-2' | '1-3-2';
+  sourceLabel: string;
+  tripods: [string, string, string];
+  summary: string;
+  whenToPick: string;
+}
+
+export interface ChaosSkillItem {
+  id: string;
+  name: LocalizedName;
+  iconKey: string;
+  level: number;
+  tripodCode: string;
+  runeName: string;
+  runeIconKey: string;
+  role: string;
+  highlight?: boolean;
+}
+
+export interface ChaosEngravingItem {
+  id: string;
+  name: string;
+  iconKey: string;
+  role: string;
+}
+
+export interface ChaosBuildData {
+  title: string;
+  subtitle: string;
+  specBadge: string;
+  overview: string;
+  flagshipSkill: {
+    id: string;
+    name: string;
+    iconKey: string;
+    baseCooldownSec: number;
+    coreMechanic: string;
+    defaultVariantId: '3-1-2';
+    tripodVariants: ChaosTripodVariant[];
+  };
+  skills: ChaosSkillItem[];
+  engravings: ChaosEngravingItem[];
+  evolutionNote: string;
+  evolutionNodes: { name: string; ranks: string; iconKey: string; note: string }[];
+  cubeNote: string;
+}
+
+export interface AltBuildNote {
+  id: string;
+  spec: SpecId;
+  badge: string;
+  title: string;
+  summary: string;
+  keyChange: string;
+  whenToPick: string;
+}
 
 export interface LocalizedName {
   /** Официальная русская локализация (основное отображаемое название) */
@@ -399,6 +566,15 @@ export interface BuildConfig {
   rotations: RotationScenario[];
   keyBreakpoints: string[];
   notes?: string[];
+  /** Готовые коды импорта сборки и ссылки на сообщения авторов в Discord */
+  buildCodes?: BuildCodeVariant[];
+  /** Пояснение для сборок без кода (например, SA 111) */
+  buildCodeUnavailableNote?: string;
+  /** Общая ссылка сравнения вариантов (например, «Пламя войны» vs «Безграничная мощь») */
+  buildChoiceGuideLabel?: string;
+  buildChoiceGuideUrl?: string;
+  /** Варианты Ст. 5 Экспансии для сборок SA 222 и SA 333 */
+  evoT5Variants?: Record<EvolutionT5Id, EvolutionT5VariantData>;
 }
 
 export type RaidTipCategory =

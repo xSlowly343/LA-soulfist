@@ -8,7 +8,13 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { CoreId, IconManifest, LocalizedName, SpecId } from '@/types/soulfist';
+import type {
+  CoreId,
+  EvolutionT5Id,
+  IconManifest,
+  LocalizedName,
+  SpecId,
+} from '@/types/soulfist';
 import { loadIconManifest } from '@/utils/assetPath';
 
 const VALID_SPECS: readonly SpecId[] = ['rs', 'eo'] as const;
@@ -121,9 +127,11 @@ export interface GuideContextValue {
   spec: SpecId;
   core: CoreId;
   buildId: `${SpecId}-${CoreId}`;
+  evoT5: EvolutionT5Id;
   iconManifest: IconManifest | null;
   setSpec: (spec: SpecId) => void;
   setCore: (core: CoreId) => void;
+  setEvoT5: (variant: EvolutionT5Id) => void;
   selectBuild: (spec: SpecId, core: CoreId) => void;
   /** Плавно переходит к разделу, сохраняя активные стойку и ядра в URL без сброса сборки */
   navigateToSection: (sectionId: string) => void;
@@ -142,6 +150,7 @@ export function GuideProvider({ children }: { children: ReactNode }) {
 
   const [spec, setSpecState] = useState<SpecId>(initialRoute.spec ?? 'rs');
   const [core, setCoreState] = useState<CoreId>(initialRoute.core ?? '111');
+  const [evoT5, setEvoT5State] = useState<EvolutionT5Id>('war-flame');
   const [iconManifest, setIconManifest] = useState<IconManifest | null>(null);
 
   const specRef = useRef<SpecId>(spec);
@@ -261,6 +270,10 @@ export function GuideProvider({ children }: { children: ReactNode }) {
     [syncUrlHash],
   );
 
+  const setEvoT5 = useCallback((variant: EvolutionT5Id) => {
+    setEvoT5State(variant);
+  }, []);
+
   const selectBuild = useCallback(
     (nextSpec: SpecId, nextCore: CoreId) => {
       specRef.current = nextSpec;
@@ -307,9 +320,11 @@ export function GuideProvider({ children }: { children: ReactNode }) {
       spec,
       core,
       buildId: `${spec}-${core}`,
+      evoT5,
       iconManifest,
       setSpec,
       setCore,
+      setEvoT5,
       selectBuild,
       navigateToSection,
       formatTerm,
@@ -319,9 +334,11 @@ export function GuideProvider({ children }: { children: ReactNode }) {
     [
       spec,
       core,
+      evoT5,
       iconManifest,
       setSpec,
       setCore,
+      setEvoT5,
       selectBuild,
       navigateToSection,
       formatTerm,

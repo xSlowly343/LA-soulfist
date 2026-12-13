@@ -16,6 +16,8 @@ export const NAV_SECTIONS: readonly NavSectionItem[] = [
   { id: 'cores', label: 'Ядра' },
   { id: 'rotations', label: 'Ротации' },
   { id: 'raid-tips', label: 'Рейды' },
+  { id: 'pantheon-chaos', label: 'Пантеон' },
+  { id: 'codes', label: 'Коды' },
 ] as const;
 
 const SPEC_SWITCH_OPTIONS: readonly {
@@ -30,6 +32,7 @@ const SPEC_SWITCH_OPTIONS: readonly {
 export interface NavbarProps {
   onOpenGlossary: () => void;
   activeSection?: string;
+  onSectionClick?: (sectionId: string) => void;
 }
 
 export function scrollToGuideSection(
@@ -70,7 +73,7 @@ export function scrollToGuideSection(
   }
 }
 
-async function copyTextToClipboard(text: string): Promise<boolean> {
+export async function copyTextToClipboard(text: string): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
     try {
       await navigator.clipboard.writeText(text);
@@ -98,7 +101,7 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
   }
 }
 
-export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
+export function Navbar({ onOpenGlossary, activeSection, onSectionClick }: NavbarProps) {
   const { spec, core, setSpec, setCore, getShareUrl } = useGuide();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -150,6 +153,7 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
     if (drawerOpen) {
       setDrawerOpen(false);
     }
+    onSectionClick?.(sectionId === 'overview' ? 'skills' : sectionId);
     scrollToGuideSection(sectionId, spec, core);
   };
 
@@ -159,29 +163,29 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
         className="fixed inset-x-0 top-0 h-[52px] border-b border-[var(--color-rule)] bg-[var(--color-paper-2)]"
         style={{ zIndex: 'var(--z-sticky-nav)' }}
       >
-        <div className="mx-auto flex h-full max-w-[1360px] items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6 2xl:max-w-[1520px]">
+        <div className="mx-auto flex h-full max-w-[1360px] items-center justify-between gap-2 px-4 sm:px-6 xl:gap-3 2xl:max-w-[1520px]">
           {/* Brand mark */}
           <a
             href={`#${spec}-${core}`}
             onClick={(e) => handleSectionLinkClick(e, 'overview')}
-            className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-[var(--radius-sm)] py-1 text-[var(--color-ink)] transition-colors duration-[var(--dur-short)] hover:text-[var(--color-accent)]"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] py-1 text-[var(--color-ink)] transition-colors duration-[var(--dur-short)] hover:text-[var(--color-accent)] sm:gap-2"
           >
             <GameIcon
               iconKey="class-soulfist"
               category="skills"
               label="Эмблема Ки-мастера"
-              size={28}
+              size={26}
               priority
             />
-            <span className="font-display-anikka text-lg font-semibold leading-none text-[var(--color-ink)] sm:text-[1.2rem]">
+            <span className="font-display-anikka text-base font-semibold leading-none text-[var(--color-ink)] sm:text-lg xl:text-[1.2rem]">
               Ки-мастер
             </span>
           </a>
 
-          {/* Primary desktop section links (strictly 4 sections, never resetting active spec/core) */}
+          {/* Primary desktop section links (6 concise non-wrapping RU links, never resetting active spec/core) */}
           <nav
             aria-label="Разделы руководства"
-            className="hidden lg:flex lg:items-center lg:gap-1"
+            className="hidden lg:flex lg:min-w-0 lg:items-center lg:gap-0.5 xl:gap-1"
           >
             {NAV_SECTIONS.map((item) => {
               const isCurrent = activeSection === item.id;
@@ -191,7 +195,7 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
                   href={`#${spec}-${core}/${item.id}`}
                   onClick={(e) => handleSectionLinkClick(e, item.id)}
                   aria-current={isCurrent ? 'location' : undefined}
-                  className={`inline-flex items-center whitespace-nowrap rounded-[var(--radius-sm)] px-3 py-1 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)] ${
+                  className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-[var(--radius-sm)] px-2 py-1 text-[13px] font-medium leading-6 transition-colors duration-[var(--dur-short)] xl:px-2.5 xl:text-sm 2xl:px-3 ${
                     isCurrent
                       ? 'bg-[var(--accent-muted)] text-[var(--color-ink)]'
                       : 'text-[var(--color-ink-2)] hover:bg-[var(--color-paper-3)] hover:text-[var(--color-ink)]'
@@ -221,7 +225,7 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
                     aria-pressed={isActive}
                     aria-label={`${option.fullLabel} (${option.shortLabel})`}
                     title={option.fullLabel}
-                    className={`inline-flex min-h-8 items-center justify-center whitespace-nowrap rounded-[var(--radius-pill)] px-2.5 py-0.5 font-tabular text-xs font-semibold leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px ${
+                    className={`inline-flex min-h-8 items-center justify-center whitespace-nowrap rounded-[var(--radius-pill)] px-2 py-0.5 font-tabular text-xs font-semibold leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px xl:px-2.5 ${
                       isActive
                         ? 'bg-[var(--color-accent)] text-[var(--color-accent-ink)]'
                         : 'text-[var(--color-ink-2)] hover:text-[var(--color-ink)]'
@@ -248,7 +252,7 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
                     onClick={() => setCore(option.id)}
                     aria-pressed={isActive}
                     aria-label={`Ядра ${option.shortLabel}`}
-                    className={`inline-flex min-h-8 items-center justify-center whitespace-nowrap rounded-[var(--radius-pill)] px-2.5 py-0.5 font-tabular text-xs font-semibold leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px ${
+                    className={`inline-flex min-h-8 items-center justify-center whitespace-nowrap rounded-[var(--radius-pill)] px-2 py-0.5 font-tabular text-xs font-semibold leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px xl:px-2.5 ${
                       isActive
                         ? 'bg-[var(--color-accent)] text-[var(--color-accent-ink)]'
                         : 'text-[var(--color-ink-2)] hover:text-[var(--color-ink)]'
@@ -264,7 +268,7 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
             <button
               type="button"
               onClick={onOpenGlossary}
-              className="hidden md:inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-2.5 py-1 text-sm font-medium leading-6 text-[var(--color-ink-2)] transition-colors duration-[var(--dur-short)] hover:border-[var(--accent-border)] hover:text-[var(--color-ink)] active:translate-y-px xl:px-3"
+              className="hidden md:inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-2 py-1 text-[13px] font-medium leading-6 text-[var(--color-ink-2)] transition-colors duration-[var(--dur-short)] hover:border-[var(--accent-border)] hover:text-[var(--color-ink)] active:translate-y-px xl:px-3 xl:text-sm"
             >
               <BookOpen className="h-4 w-4 shrink-0 text-[var(--color-seal)]" aria-hidden="true" />
               <span>Словарь</span>
@@ -275,7 +279,7 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
               type="button"
               onClick={handleShareClick}
               aria-label="Скопировать ссылку на текущую сборку"
-              className={`hidden md:inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border px-2.5 py-1 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px xl:px-3 ${
+              className={`hidden md:inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border px-2 py-1 text-[13px] font-medium leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px xl:px-3 xl:text-sm ${
                 copied
                   ? 'border-[var(--accent-border-strong)] bg-[var(--accent-muted)] text-[var(--color-ink)]'
                   : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--accent-border)] hover:text-[var(--color-ink)]'
@@ -405,7 +409,7 @@ export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
                 </div>
               </div>
 
-              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {NAV_SECTIONS.map((item) => {
                   const isCurrent = activeSection === item.id;
                   return (

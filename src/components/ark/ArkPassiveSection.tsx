@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, Crown, X } from 'lucide-react';
 import type {
@@ -6,6 +6,7 @@ import type {
   ArkPassiveCategory,
   ArkPassiveNode,
   ArkPassiveTreeData,
+  EvolutionT5VariantData,
 } from '@/types/soulfist';
 import { ArkIcon } from './ArkIcon';
 
@@ -13,6 +14,7 @@ export interface ArkPassiveSectionProps {
   arkPassive: ArkPassiveTreeData;
   buildTitle: string;
   compact?: boolean;
+  evoT5Variant?: EvolutionT5VariantData;
 }
 
 interface BranchMeta {
@@ -98,14 +100,46 @@ export function ArkPassiveSection({
   arkPassive,
   buildTitle,
   compact = true,
+  evoT5Variant,
 }: ArkPassiveSectionProps) {
   const [expandedNodeKey, setExpandedNodeKey] = useState<string | null>(null);
   const idPrefix = useId();
+
+  // Подмена узла Ст. 5 Экспансии («Пламя войны» / «Безграничная мощь») с сохранением 140/140 оч.
+  const resolvedArkPassive = useMemo<ArkPassiveTreeData>(() => {
+    if (!evoT5Variant) {
+      return arkPassive;
+    }
+    const evoNodes = arkPassive.evolution.nodes;
+    const hasTier5 = evoNodes.some((node) => node.tier === 5);
+    const nextNodes = hasTier5
+      ? evoNodes.map((node) => (node.tier === 5 ? evoT5Variant.node : node))
+      : [...evoNodes, evoT5Variant.node];
+
+    return {
+      ...arkPassive,
+      evolution: {
+        ...arkPassive.evolution,
+        nodes: nextNodes,
+      },
+    };
+  }, [arkPassive, evoT5Variant]);
 
   // Сброс раскрытого узла при смене сборки
   useEffect(() => {
     setExpandedNodeKey(null);
   }, [arkPassive, buildTitle]);
+
+  // Если раскрыт узел Ст. 5 Экспансии, синхронизируем его при переключении T5-варианта
+  useEffect(() => {
+    if (!evoT5Variant) return;
+    setExpandedNodeKey((prev) => {
+      if (prev === 'evolution:evo-war-flame' || prev === 'evolution:evo-boundless-power') {
+        return getNodeKey('evolution', evoT5Variant.node.id);
+      }
+      return prev;
+    });
+  }, [evoT5Variant]);
 
   // Закрытие раскрытой карточки по Escape
   useEffect(() => {
@@ -187,6 +221,22 @@ export function ArkPassiveSection({
         </div>
 
         <p className="mt-1.5 text-xs leading-relaxed text-ink-2">{node.effect}</p>
+
+        {branch.id === 'evolution' &&
+          node.tier === 5 &&
+          evoT5Variant &&
+          node.id === evoT5Variant.node.id && (
+            <div className="mt-2 space-y-1 border-t border-[var(--border-subtle)] pt-1.5 text-xs leading-relaxed text-ink-2">
+              <p>
+                <span className="font-semibold text-ink">Когда брать: </span>
+                {evoT5Variant.whenToPick}
+              </p>
+              <p>
+                <span className="font-semibold text-ink">Характеристики: </span>
+                {evoT5Variant.statNote}
+              </p>
+            </div>
+          )}
       </>
     );
   };
@@ -365,7 +415,7 @@ export function ArkPassiveSection({
         }
       >
         {BRANCH_ORDER.map((branch) => {
-          const { spent, cap } = getBranchBudget(arkPassive[branch.id], branch.maxBudget);
+          const { spent, cap } = getBranchBudget(resolvedArkPassive[branch.id], branch.maxBudget);
           const isOverCap = spent > cap;
           return (
             <div
@@ -413,7 +463,7 @@ export function ArkPassiveSection({
         }
       >
         {BRANCH_ORDER.map((branch) => {
-          const branchData = arkPassive[branch.id];
+          const branchData = resolvedArkPassive[branch.id];
           const { spent, cap } = getBranchBudget(branchData, branch.maxBudget);
           const branchDetailId = `${idPrefix}-${branch.id}-detail`;
           const expandedNode = compact

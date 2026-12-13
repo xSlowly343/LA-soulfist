@@ -135,15 +135,51 @@ async function revealAndLoadAllImages(page: Page): Promise<void> {
   });
 }
 
+/**
+ * Waits until smooth/programmatic scroll settles (scrollY stable for 4 consecutive frames).
+ */
+async function waitForScrollSettle(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let lastY = window.scrollY;
+        let stableFrames = 0;
+        const deadline = performance.now() + 2500;
+        const tick = () => {
+          const y = window.scrollY;
+          if (Math.abs(y - lastY) < 0.5) {
+            stableFrames += 1;
+          } else {
+            stableFrames = 0;
+            lastY = y;
+          }
+          if (stableFrames >= 4 || performance.now() >= deadline) {
+            resolve(Math.round(y));
+          } else {
+            requestAnimationFrame(tick);
+          }
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+}
+
 async function openIsolatedContext(
   browser: Browser,
-  options: { width: number; height: number; hasTouch?: boolean },
+  options: {
+    width: number;
+    height: number;
+    hasTouch?: boolean;
+    reducedMotion?: 'reduce' | 'no-preference';
+    grantClipboard?: boolean;
+  },
 ): Promise<{ context: BrowserContext; page: Page; collectors: RuntimeCollectors }> {
   const context = await browser.newContext({
     viewport: { width: options.width, height: options.height },
     hasTouch: options.hasTouch ?? false,
     locale: 'ru-RU',
-    reducedMotion: 'reduce',
+    reducedMotion: options.reducedMotion ?? 'reduce',
+    permissions: options.grantClipboard ? ['clipboard-read', 'clipboard-write'] : [],
   });
   const page = await context.newPage();
   page.setDefaultTimeout(8_000);
@@ -154,6 +190,8 @@ async function openIsolatedContext(
 function normalizeSpaces(value: string): string {
   return value.replace(/[\u00A0\u202F]/g, ' ').replace(/\s+/g, ' ').trim();
 }
+
+const EXPECTED_NAV_LABELS = ['Сборка', 'Ядра', 'Ротации', 'Рейды', 'Пантеон', 'Коды'] as const;
 
 const ALL_SIX_BUILDS = [
   {
@@ -198,6 +236,41 @@ const ALL_SIX_BUILDS = [
     headingPrefix: 'Путь Отрешения — 333',
     orderCores: ['Точка равновесия', 'Баланс энергий', 'Спираль тьмы и света'],
   },
+] as const;
+
+const CANONICAL_BUILD_CODES = {
+  rs111:
+    '048680B01365AC0E2190D3C1B0A636EAF5402B068E3AC6DFEB065EF6B84754233831261BAA307A2BB21F7EBF0443A463005BACE81300D0242386B64C82435893',
+  rs222:
+    'A843D3A5DA77B4E91C1C56A0519678ED35F1861721892009D423E25D42F7CC5CEDC34FA288B0FFF9F658560646AC6DE1D567F498F086045461A2712E91C98E1F',
+  rs333:
+    '126613AF3CB18D868B995C7B87DDE1DFA8A7EB60492C153D59A79C65A37B5B5EE268FCE6914A128B009D1D815DCECB142AE1D2FD85868AD46A9B24142A82D6C6',
+  sa222WarFlame:
+    '7D14B84274C6777734A44CE612D3DF2DE9A98D704889E67374B842FCFBA5D927FA38BBC917580B7EC3AD5FBD3E501E0F21E3F27D4A0C450A9EA73F59D28FD95C',
+  sa222Boundless:
+    'B986D9C6F5C8BD36F0883DE1FEBAC442894D9A8F5DD71A58D394658D993567F1469E54F6F6A8260A1E1BADC452BED7BB976E870E2887BB37A6EB60374A414D58',
+  sa333WarFlame:
+    'BD91EAED70FCC006B0E6A2B0D45C9A04375130CC42F6B188D44F9E5ACE41708E3C77D394999E4C4ABD22963DC801DEAD597480D0FE807A0564E3BD6510DF42CF',
+  sa333Boundless:
+    'B7370B2976DF0B5284DEA27A80040491BF2D10014AD0D7BC220C00B110BF335E76ABFAA28B1F645BBB41B8381AB3C5BE2D3A0CC1C91604F4539BE22B7FF30230',
+  pantheon:
+    '3499314F31E5F1A454918BA88E96E4AD85B3D0C882DB59E563CE134740719738B0AB8F4B3E8FA78663C522C65590D406BC8281BA81433153CD0E012346FFFA91',
+} as const;
+
+const EXTERNAL_RESOURCE_URLS = {
+  nexus: 'https://docs.google.com/document/d/13eqpkeGoC35mL3M967SKQr6NvusMch4tLa95UUwyB5s/edit?tab=t.0',
+  invenBoard: 'https://www.inven.co.kr/board/lostark/5344',
+  invenRs222: 'https://www.inven.co.kr/board/lostark/5344/118731',
+  ytSa333: 'https://www.youtube.com/watch?v=xglT0b7ZCyk',
+  discordT5Choice:
+    'https://discord.com/channels/567277753607651338/968173313111244850/1551164258761314304',
+} as const;
+
+const PANTHEON_SPHERE_ICON_FILES = [
+  'pantheon-spreading-mist.png',
+  'pantheon-blazing-sun.png',
+  'pantheon-rhythmic-tide.png',
+  'pantheon-energy-release.png',
 ] as const;
 
 const BIS_CHAOS_CORE_NAMES = ['Решительный натиск', 'Пламя гордыни', 'Чистая мощь'] as const;
@@ -257,16 +330,20 @@ const BANNED_AI_CALQUES = [
   'окно бурста',
 ] as const;
 
+const BANNED_SLANG = ['Мужик', 'Дубина'] as const;
+
 function findLanguageLeaks(text: string): {
   korean: string[];
   chinese: string[];
   english: string[];
   calques: string[];
+  slang: string[];
 } {
   const korean: string[] = [];
   const chinese: string[] = [];
   const english: string[] = [];
   const calques: string[] = [];
+  const slang: string[] = [];
 
   for (const match of text.matchAll(/[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]+/g)) {
     const start = Math.max(0, (match.index ?? 0) - 20);
@@ -300,11 +377,21 @@ function findLanguageLeaks(text: string): {
     }
   }
 
-  return { korean, chinese, english, calques };
+  for (const term of BANNED_SLANG) {
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(escaped, 'gi');
+    for (const match of text.matchAll(regex)) {
+      const start = Math.max(0, (match.index ?? 0) - 25);
+      const end = Math.min(text.length, (match.index ?? 0) + match[0].length + 25);
+      slang.push(`"${match[0]}" in "...${text.slice(start, end).replace(/\s+/g, ' ')}..."`);
+    }
+  }
+
+  return { korean, chinese, english, calques, slang };
 }
 
-test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Scroll-Lock & Visual QA', () => {
-  test('1. All 6 builds: No Simulators/Calc (#1/#6), КШ/КУ (#3), Mokitoki 140/100/70 & 18 Cores + Ancient PNGs (#4), No Gems Block (#5), Raid Tip Skill Icons (#7), Pure RU (#11)', async ({
+test.describe('Lost Ark RU Soulfist v6 Complete E2E, Scroll-Spy, T5 Switcher, Pantheon/Chaos, Codes & Visual QA', () => {
+  test('1. All 6 builds: 6-Section Navbar, КШ/КУ, Mokitoki 140/100/70 & 18 Cores + Ancient PNGs, Raid Tip Icons, Zero Broken Assets & Pure RU (0 Banned Slang/Hangul/Hanzi)', async ({
     browser,
   }) => {
     for (const item of ALL_SIX_BUILDS) {
@@ -319,10 +406,10 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
         await waitForStableApp(page);
         await revealAndLoadAllImages(page);
 
-        // #1 & #6: Simulators & Calculator completely removed
+        // #1 & #6: Simulators & Calculator completely removed; 6 crisp RU nav links
         await expect(page.locator('#calculator')).toHaveCount(0);
         await expect(page.locator('#hype')).toHaveCount(0);
-        await expect(page.locator('header nav a')).toHaveText(['Сборка', 'Ядра', 'Ротации', 'Рейды']);
+        await expect(page.locator('header nav a')).toHaveText([...EXPECTED_NAV_LABELS]);
         await expect(
           page.getByRole('button', { name: /Переключить отображение английских терминов|RU\+EN/i }),
         ).toHaveCount(0);
@@ -332,7 +419,7 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
           page.locator('#skills h3').filter({ hasText: /^Самоцветы Т4/ }),
         ).toHaveCount(0);
 
-        // #3: Relic Engravings — Адреналин (+20% КШ) vs Моргенштерн (+52% КУ), NEVER both "крит"
+        // #3: Relic Engravings — Адреналин (+20% КШ) vs Моргенштерн (+52% КУ)
         const engravingPanel = page
           .locator('#skills .anikka-panel')
           .filter({ has: page.getByRole('heading', { name: 'Гравировки', exact: true }) });
@@ -361,7 +448,7 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
           );
         }
 
-        // #4: Mokitoki Ark Passive budgets (140/140, 100/101, 70/70, zero overcap)
+        // #4: Mokitoki Ark Passive budgets (140/140, 100/101, 70/70)
         const arkPassiveText = normalizeSpaces(await page.locator('#ark-passive').innerText());
         expect(arkPassiveText, `[${item.hash}] Evolution 140/140`).toMatch(/Экспансия\s*140\s*\/\s*140/);
         expect(arkPassiveText, `[${item.hash}] Enlightenment 100/101`).toMatch(
@@ -382,7 +469,7 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
           );
         }
 
-        // Expand interactive disclosures so collapsed copy is also audited for language leaks & icons
+        // Expand interactive disclosures so collapsed copy (including v6 Alt Builds drawer) is audited
         await page.locator('#skills article[role="button"]').first().click();
         await page.locator('#ark-passive ul button[aria-expanded]').first().click();
         await page.locator('#ark-grid ul button[aria-expanded]').first().click();
@@ -392,6 +479,12 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
         if ((await synergyBtn.getAttribute('aria-expanded')) === 'false') {
           await synergyBtn.click();
         }
+        const altBuildsBtn = page
+          .locator('#pantheon-chaos')
+          .getByRole('button', { name: /Альтернативные варианты рейдовых сборок/ });
+        if ((await altBuildsBtn.getAttribute('aria-expanded')) === 'false') {
+          await altBuildsBtn.click();
+        }
 
         const audit = await page.evaluate((ancientFiles) => {
           const imgs = Array.from(document.images);
@@ -399,7 +492,6 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
             .filter((img) => !img.complete || img.naturalWidth === 0)
             .map((img) => img.getAttribute('src') || img.src);
 
-          // #4: Verify all 6 Ancient core .png icons inside #ark-grid loaded with naturalWidth >= 64
           const arkGridImgs = Array.from(
             document.querySelectorAll<HTMLImageElement>('#ark-grid img[src*="icons/ark/"]'),
           );
@@ -413,7 +505,6 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
             };
           });
 
-          // #5: Inline gems inside #skills (2x4 grid + SA identity gem in footer)
           const inlineSkillGems = Array.from(
             document.querySelectorAll<HTMLImageElement>('#skills img[src*="icons/gems/"]'),
           );
@@ -426,7 +517,6 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
               document.querySelector('#skills')?.textContent?.includes('самоцвет стойки'),
           );
 
-          // #7: Skill icons inside RaidTipsSection + zero raw {{skill:...}} tokens
           const raidTipsEl = document.getElementById('raid-tips');
           const raidTipSkillImgs = raidTipsEl
             ? Array.from(raidTipsEl.querySelectorAll<HTMLImageElement>('img[src*="icons/skills/"]'))
@@ -462,7 +552,6 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
           };
         }, ANCIENT_CORE_ICON_FILES);
 
-        // #1 & #6: Removed features never appear in rendered copy
         expect(audit.bodyText, `[${item.hash}] RS Hype simulator copy must not exist`).not.toContain(
           'Ступень Силы и Усталость',
         );
@@ -476,7 +565,6 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
           'Самоцветы Т4 (11 шт.)',
         );
 
-        // #4: All 6 Ancient core PNGs loaded cleanly with naturalWidth >= 64
         for (const check of audit.ancientChecks) {
           expect(check.found, `[${item.hash}] missing Ancient core icon ${check.file}`).toBe(true);
           expect(check.complete, `[${item.hash}] incomplete Ancient core icon ${check.file}`).toBe(
@@ -488,7 +576,6 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
           ).toBeGreaterThanOrEqual(64);
         }
 
-        // #5: Inline T4 gems inside #skills load cleanly (11 gems total across skills + SA identity footer)
         expect(
           audit.loadedInlineGems,
           `[${item.hash}] inline T4 gem icons inside #skills`,
@@ -501,7 +588,6 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
           ).toBe(true);
         }
 
-        // #7: RaidTipsSection renders loaded inline skill icons and ZERO raw {{skill:...}} tokens
         expect(
           audit.loadedRaidTipIcons,
           `[${item.hash}] RaidTips inline icons/skills/* count`,
@@ -509,17 +595,18 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
         expect(audit.brokenRaidTipIcons, `[${item.hash}] broken RaidTip skill icons`).toEqual([]);
         expect(audit.rawSkillTokens, `[${item.hash}] raw {{skill:...}} tokens in DOM`).toEqual([]);
 
-        // #11: Pure natural Russian + zero calques/slop/broken assets
+        // Pure natural Russian + zero Hangul/Hanzi/calques/banned slang ("Мужик", "Дубина")
         const leaks = findLanguageLeaks(`${audit.title}\n${audit.bodyText}`);
         expect(leaks.korean, `[${item.hash}] Korean Hangul leaked`).toEqual([]);
         expect(leaks.chinese, `[${item.hash}] Chinese Hanzi leaked`).toEqual([]);
         expect(leaks.english, `[${item.hash}] English terms leaked`).toEqual([]);
         expect(leaks.calques, `[${item.hash}] AI calques leaked`).toEqual([]);
+        expect(leaks.slang, `[${item.hash}] Banned slang (Мужик/Дубина) leaked`).toEqual([]);
 
         expect(audit.hasHeroArt, `[${item.hash}] hero key art`).toBe(true);
         expect(audit.hasStanceRs, `[${item.hash}] RS stance art`).toBe(true);
         expect(audit.hasStanceEo, `[${item.hash}] SA stance art`).toBe(true);
-        expect(audit.broken, `[${item.hash}] broken images`).toEqual([]);
+        expect(audit.broken, `[${item.hash}] broken images across ALL sections`).toEqual([]);
         expect(audit.hasNaN, `[${item.hash}] NaN in DOM`).toBe(false);
         expect(audit.hasInfinity, `[${item.hash}] Infinity in DOM`).toBe(false);
 
@@ -533,6 +620,7 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
           expect(glossaryLeaks.chinese, '[glossary] Chinese Hanzi').toEqual([]);
           expect(glossaryLeaks.english, '[glossary] English terms').toEqual([]);
           expect(glossaryLeaks.calques, '[glossary] AI calques').toEqual([]);
+          expect(glossaryLeaks.slang, '[glossary] Banned slang').toEqual([]);
 
           const searchInput = dialog.getByLabel('Поиск по названию, сокращению или описанию');
           await searchInput.fill('Шэнь');
@@ -567,7 +655,6 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
 
         const timeline = rotSection.locator('#rotation-timeline');
 
-        // v5: Upper phase-grouped "Последовательность умений" block must NOT exist anywhere in #rotations
         await expect(
           rotSection,
           `[${item.hash}] "Последовательность умений" phase grid must be completely removed`,
@@ -578,9 +665,6 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
           }),
         ).toHaveCount(0);
 
-        // #2: Verify STRICT +1 Adrenaline progression on every opener (1/6 -> 2/6 -> ... -> 6/6)
-        // and +0 on pure Z-stance (3-я ступень Силы / Досрочная отмена) and SA Z-strikes
-        // by stepping through the multi-lane timeline buttons and synchronized Step Inspector!
         const timelineRegion = timeline.getByRole('region', { name: /Шкала ротации/ });
         const openerButtons = timelineRegion.locator('button');
         const openerCount = await openerButtons.count();
@@ -653,7 +737,6 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
         ).toEqual([1, 2, 3, 4, 5, 6]);
         expect(sawSix, `[${item.hash}] opener must reach 6/6 Adrenaline`).toBe(true);
 
-        // Verify scenario tablist sits cleanly below/aligned with #rotations-heading (never pushed above h2 behind navbar)
         const headerAlign = await rotSection.evaluate((sec) => {
           const h2 = sec.querySelector('#rotations-heading')?.getBoundingClientRect();
           const tablist = sec.querySelector('[role="tablist"][aria-label="Сценарии ротации"]')?.getBoundingClientRect();
@@ -667,7 +750,6 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
           `[${item.hash}] Scenario tablist (top=${headerAlign.tablistTop}) must not climb above #rotations-heading (top=${headerAlign.h2Top})`,
         ).toBeGreaterThanOrEqual(headerAlign.h2Top - 2);
 
-        // Verify zero overlapping timeline blocks & absence of phase grid across ALL scenarios in this build
         const scenarioTabs = timeline.getByRole('tablist', { name: 'Сценарии ротации' }).getByRole('tab');
         const scenarioCount = await scenarioTabs.count();
         expect(scenarioCount, `[${item.hash}] must expose >= 2 rotation scenarios`).toBeGreaterThanOrEqual(2);
@@ -704,14 +786,12 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
           ).toEqual([]);
         }
 
-        // Switch back to Opener & verify full interactive playback, step click, inspector & keyboard scrub on #rs-333 and #eo-333
         await scenarioTabs.nth(0).click();
         if (item.hash === '#rs-333' || item.hash === '#eo-333') {
           await expect(timeline).toContainText('Стаки Адреналина');
           await expect(timeline).toContainText('Предназначение');
           await expect(adrMeter).toBeVisible();
 
-          // Play / Pause
           const playBtn = timeline.getByRole('button', { name: 'Запуск', exact: true });
           await playBtn.click();
           const pauseBtn = timeline.getByRole('button', { name: 'Пауза', exact: true });
@@ -719,7 +799,6 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
           await pauseBtn.click();
           await expect(playBtn).toBeVisible();
 
-          // Reset -> Next -> Step 7 click on timeline -> Keyboard ArrowRight / ArrowLeft
           await timeline.getByRole('button', { name: 'Сбросить ротацию к началу' }).click();
           await expect(timeline).toContainText(/Шаг 1 из/);
           await timeline.getByRole('button', { name: 'Следующий шаг ротации' }).click();
@@ -734,7 +813,6 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
           await page.keyboard.press('ArrowLeft');
           await expect(timeline).toContainText(/Шаг 7 из/);
 
-          // Speed buttons
           const speedBtn = timeline.getByRole('button', { name: '×1,5' });
           await speedBtn.click();
           await expect(speedBtn).toHaveAttribute('aria-pressed', 'true');
@@ -747,13 +825,121 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
     }
   });
 
-  test('3. FullHD 1920x1080 Single-Screen Main Build Fit (#8) across ALL 6 builds', async ({
+  test('3. Contextual Build Codes + Authors + Live SA T5 Switcher + FullHD 1920x1080 Fit across ALL 6 builds & BOTH SA T5 variants', async ({
     browser,
   }) => {
-    for (const item of ALL_SIX_BUILDS) {
+    const assertFullHdFit = async (page: Page, label: string) => {
+      const fit = await page.evaluate(() => {
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+        const skillsRect = document.getElementById('skills')?.getBoundingClientRect();
+        const arkPassiveRect = document.getElementById('ark-passive')?.getBoundingClientRect();
+        const arkGridRect = document.getElementById('ark-grid')?.getBoundingClientRect();
+        const overflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+        return {
+          skillsBottom: Math.round(skillsRect?.bottom ?? 0),
+          skillsWidth: Math.round(skillsRect?.width ?? 0),
+          arkPassiveBottom: Math.round(arkPassiveRect?.bottom ?? 0),
+          arkGridBottom: Math.round(arkGridRect?.bottom ?? 0),
+          overflow,
+        };
+      });
+
+      expect(
+        fit.skillsBottom,
+        `[${label}] #skills bottom=${fit.skillsBottom}px must stay strictly <= 1080px at 1920x1080`,
+      ).toBeLessThanOrEqual(1080);
+      expect(
+        fit.arkPassiveBottom,
+        `[${label}] #ark-passive bottom=${fit.arkPassiveBottom}px <= 1080px`,
+      ).toBeLessThanOrEqual(1080);
+      expect(
+        fit.arkGridBottom,
+        `[${label}] #ark-grid bottom=${fit.arkGridBottom}px <= 1080px`,
+      ).toBeLessThanOrEqual(1080);
+      expect(fit.skillsWidth, `[${label}] ultrawide container cap <= 1520px`).toBeLessThanOrEqual(
+        1520,
+      );
+      expect(fit.overflow, `[${label}] zero horizontal overflow at 1920x1080`).toBe(false);
+    };
+
+    // 3a. Verify ALL 6 builds + contextual header Build Code / Author / Guide links + FullHD 1920x1080 Fit
+    const headerSpecs = [
+      {
+        hash: '#rs-111',
+        spec: 'rs' as const,
+        hasT5: false,
+        expectedCode: CANONICAL_BUILD_CODES.rs111,
+        author: 'LastAzura',
+        authorHref:
+          'https://discord.com/channels/567277753607651338/968173313111244850/1552228347491131443',
+        guideLinkLabel: null,
+        guideHref: null,
+      },
+      {
+        hash: '#rs-222',
+        spec: 'rs' as const,
+        hasT5: false,
+        expectedCode: CANONICAL_BUILD_CODES.rs222,
+        author: 'xSlowly',
+        authorHref:
+          'https://discord.com/channels/567277753607651338/968173313111244850/1551474619519737877',
+        guideLinkLabel: 'Гайд',
+        guideHref: EXTERNAL_RESOURCE_URLS.invenRs222,
+      },
+      {
+        hash: '#rs-333',
+        spec: 'rs' as const,
+        hasT5: false,
+        expectedCode: CANONICAL_BUILD_CODES.rs333,
+        author: 'Shab_NiguRaT',
+        authorHref:
+          'https://discord.com/channels/567277753607651338/968173313111244850/1550753061876531271',
+        guideLinkLabel: null,
+        guideHref: null,
+      },
+      {
+        hash: '#eo-111',
+        spec: 'eo' as const,
+        hasT5: false,
+        expectedCode: null,
+        author: null,
+        authorHref: null,
+        guideLinkLabel: null,
+        guideHref: null,
+      },
+      {
+        hash: '#eo-222',
+        spec: 'eo' as const,
+        hasT5: true,
+        expectedCode: CANONICAL_BUILD_CODES.sa222WarFlame,
+        boundlessCode: CANONICAL_BUILD_CODES.sa222Boundless,
+        author: 'MoloX',
+        authorHref:
+          'https://discord.com/channels/567277753607651338/968173313111244850/1550046754102059008',
+        guideLinkLabel: 'Выбор Т5',
+        guideHref: EXTERNAL_RESOURCE_URLS.discordT5Choice,
+      },
+      {
+        hash: '#eo-333',
+        spec: 'eo' as const,
+        hasT5: true,
+        expectedCode: CANONICAL_BUILD_CODES.sa333WarFlame,
+        boundlessCode: CANONICAL_BUILD_CODES.sa333Boundless,
+        author: 'xSlowly',
+        authorHref:
+          'https://discord.com/channels/567277753607651338/968173313111244850/1549808172720594944',
+        boundlessAuthorHref:
+          'https://discord.com/channels/567277753607651338/968173313111244850/1552351785694531654',
+        guideLinkLabel: 'Видео',
+        guideHref: EXTERNAL_RESOURCE_URLS.ytSa333,
+      },
+    ] as const;
+
+    for (const item of headerSpecs) {
       const { context, page, collectors } = await openIsolatedContext(browser, {
         width: 1920,
         height: 1080,
+        grantClipboard: true,
       });
 
       try {
@@ -762,54 +948,246 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
         await waitForStableApp(page);
         await revealAndLoadAllImages(page);
 
-        const fit = await page.evaluate(() => {
-          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-          const headerRect = document.querySelector('header')?.getBoundingClientRect();
-          const heroRect = document.getElementById('overview')?.getBoundingClientRect();
-          const skillsRect = document.getElementById('skills')?.getBoundingClientRect();
-          const arkPassiveRect = document.getElementById('ark-passive')?.getBoundingClientRect();
-          const arkGridRect = document.getElementById('ark-grid')?.getBoundingClientRect();
-          const overflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+        await assertFullHdFit(page, `${item.hash}-default`);
 
-          return {
-            headerHeight: Math.round(headerRect?.height ?? 0),
-            heroBottom: Math.round(heroRect?.bottom ?? 0),
-            skillsBottom: Math.round(skillsRect?.bottom ?? 0),
-            skillsWidth: Math.round(skillsRect?.width ?? 0),
-            arkPassiveBottom: Math.round(arkPassiveRect?.bottom ?? 0),
-            arkGridBottom: Math.round(arkGridRect?.bottom ?? 0),
-            overflow,
-          };
-        });
+        const skillsHeader = page.locator('#skills > div').first();
 
-        expect(
-          fit.skillsBottom,
-          `[${item.hash}] Entire main build sheet (#skills bottom=${fit.skillsBottom}px) must fit inside 1920x1080 (<= 1080px)`,
-        ).toBeLessThanOrEqual(1080);
-        expect(
-          fit.arkPassiveBottom,
-          `[${item.hash}] #ark-passive bottom=${fit.arkPassiveBottom}px <= 1080px`,
-        ).toBeLessThanOrEqual(1080);
-        expect(
-          fit.arkGridBottom,
-          `[${item.hash}] #ark-grid bottom=${fit.arkGridBottom}px <= 1080px`,
-        ).toBeLessThanOrEqual(1080);
-        expect(fit.skillsWidth, `[${item.hash}] ultrawide container cap <= 1520px`).toBeLessThanOrEqual(
-          1520,
-        );
-        expect(fit.overflow, `[${item.hash}] zero horizontal overflow at 1920x1080`).toBe(false);
+        if (item.expectedCode === null) {
+          // SA 111: "Код не публикуется" badge, zero copy button
+          await expect(skillsHeader).toContainText('Код не публикуется');
+          await expect(
+            skillsHeader.getByRole('button', { name: /Копировать код/ }),
+          ).toHaveCount(0);
+        } else {
+          // Copy active build code and verify exact clipboard contents + Скопировано state
+          const copyBtn = skillsHeader.getByRole('button', { name: /Копировать код сборки/ });
+          await expect(copyBtn).toBeVisible();
+          await expect(copyBtn).toContainText('Копировать код');
+          await copyBtn.click();
+          await expect(copyBtn).toContainText('Скопировано');
+          const copiedText = await page.evaluate(() => navigator.clipboard.readText());
+          expect(copiedText, `[${item.hash}] clipboard code mismatch`).toBe(item.expectedCode);
 
-        collectors.assertClean(`fullhd-fit-${item.hash}`);
+          // Verify Discord author link
+          const authorLink = skillsHeader.getByRole('link', {
+            name: new RegExp(`Автор:\\s*${item.author}`),
+          });
+          await expect(authorLink).toBeVisible();
+          await expect(authorLink).toHaveAttribute('href', item.authorHref);
+          await expect(authorLink).toHaveAttribute('target', '_blank');
+
+          // Verify contextual guide/video link if applicable
+          if (item.guideLinkLabel && item.guideHref) {
+            const guideLink = skillsHeader.getByRole('link', {
+              name: item.guideLinkLabel,
+              exact: true,
+            });
+            await expect(guideLink).toBeVisible();
+            await expect(guideLink).toHaveAttribute('href', item.guideHref);
+            await expect(guideLink).toHaveAttribute('target', '_blank');
+          }
+        }
+
+        // SA 222 & SA 333: Live T5 switcher («Пламя войны» <-> «Безграничная мощь»)
+        if (item.hasT5 && 'boundlessCode' in item) {
+          const t5Group = skillsHeader.getByRole('group', {
+            name: 'Узел Ступени 5 Экспансии',
+          });
+          const warFlameBtn = t5Group.getByRole('button', { name: 'Пламя войны', exact: true });
+          const boundlessBtn = t5Group.getByRole('button', {
+            name: 'Безграничная мощь',
+            exact: true,
+          });
+          await expect(warFlameBtn).toHaveAttribute('aria-pressed', 'true');
+          await expect(boundlessBtn).toHaveAttribute('aria-pressed', 'false');
+
+          // Toggle to Безграничная мощь and verify FullHD fit, live Ark Passive sync, icon load, 140/140, exact clipboard code & zero scroll jump
+          await boundlessBtn.click();
+          await expect(boundlessBtn).toHaveAttribute('aria-pressed', 'true');
+          await expect(warFlameBtn).toHaveAttribute('aria-pressed', 'false');
+
+          await assertFullHdFit(page, `${item.hash}-boundless-power`);
+
+          const arkPassive = page.locator('#ark-passive');
+          await expect(arkPassive).toContainText('Безграничная мощь');
+          await expect(arkPassive).toContainText('2/2');
+          const arkText = normalizeSpaces(await arkPassive.innerText());
+          expect(arkText, `[${item.hash} boundless] Evolution budget must remain 140/140`).toMatch(
+            /Экспансия\s*140\s*\/\s*140/,
+          );
+
+          // Verify evo-boundless-power.png loaded cleanly with naturalWidth > 0
+          const boundlessImgCheck = await page.evaluate(async () => {
+            const imgs = Array.from(
+              document.querySelectorAll<HTMLImageElement>('#ark-passive img'),
+            );
+            const target = imgs.find((img) => img.src.includes('evo-boundless-power.png'));
+            if (!target) return { found: false, complete: false, naturalWidth: 0 };
+            if (!target.complete) {
+              await new Promise<void>((resolve) => {
+                target.addEventListener('load', () => resolve(), { once: true });
+                target.addEventListener('error', () => resolve(), { once: true });
+                window.setTimeout(resolve, 4000);
+              });
+            }
+            return {
+              found: true,
+              complete: target.complete,
+              naturalWidth: target.naturalWidth,
+            };
+          });
+          expect(boundlessImgCheck.found, `[${item.hash}] evo-boundless-power.png rendered`).toBe(
+            true,
+          );
+          expect(
+            boundlessImgCheck.complete && boundlessImgCheck.naturalWidth > 0,
+            `[${item.hash}] evo-boundless-power.png naturalWidth > 0 (got ${boundlessImgCheck.naturalWidth})`,
+          ).toBe(true);
+
+          // Click copy button for Безграничная мощь and verify exact hex code
+          const copyBtn = skillsHeader.getByRole('button', { name: /Копировать код сборки/ });
+          await expect(copyBtn).toContainText('Копировать код');
+          await copyBtn.click();
+          await expect(copyBtn).toContainText('Скопировано');
+          const copiedBoundless = await page.evaluate(() => navigator.clipboard.readText());
+          expect(copiedBoundless, `[${item.hash} boundless] clipboard hex code`).toBe(
+            item.boundlessCode,
+          );
+
+          if ('boundlessAuthorHref' in item && item.boundlessAuthorHref) {
+            const authorLink = skillsHeader.getByRole('link', {
+              name: new RegExp(`Автор:\\s*${item.author}`),
+            });
+            await expect(authorLink).toHaveAttribute('href', item.boundlessAuthorHref);
+          }
+
+          // Expand the live Безграничная мощь node inside #ark-passive and verify official RU copy + guidance
+          const boundlessNodeBtn = arkPassive.getByRole('button', {
+            name: /Безграничная мощь/,
+          });
+          await boundlessNodeBtn.click();
+          const detailRegion = arkPassive.getByRole('region', {
+            name: /Описание узла «Безграничная мощь»/,
+          });
+          await expect(detailRegion).toBeVisible();
+          await expect(detailRegion).toContainText('80,0%');
+          await expect(detailRegion).toContainText('Когда брать:');
+          await expect(detailRegion).toContainText('Характеристики:');
+          await page.keyboard.press('Escape');
+          await expect(detailRegion).toBeHidden();
+
+          // Verify toggling T5 while scrolled partway down (with button still visible below the 52px navbar) does NOT jump scroll position!
+          const safeScrollY = await warFlameBtn.evaluate((btn) => {
+            const absTop = btn.getBoundingClientRect().top + window.scrollY;
+            const target = Math.max(40, Math.floor(absTop - 88));
+            window.scrollTo({ top: target, behavior: 'instant' as ScrollBehavior });
+            return window.scrollY;
+          });
+          const beforeBox = await warFlameBtn.boundingBox();
+          expect(beforeBox && beforeBox.y >= 54, `[${item.hash}] T5 button visible below 52px navbar`).toBe(
+            true,
+          );
+          const beforeToggleY = await page.evaluate(() => window.scrollY);
+          expect(beforeToggleY).toBeGreaterThanOrEqual(40);
+          await warFlameBtn.click();
+          await expect(warFlameBtn).toHaveAttribute('aria-pressed', 'true');
+          await page.evaluate(
+            () =>
+              new Promise<void>((resolve) =>
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+              ),
+          );
+          const afterToggleY = await page.evaluate(() => window.scrollY);
+          expect(
+            Math.abs(afterToggleY - beforeToggleY),
+            `[${item.hash}] T5 toggle scroll jump |${afterToggleY} - ${beforeToggleY}| (safeScrollY=${safeScrollY}) <= 12px`,
+          ).toBeLessThanOrEqual(12);
+        }
+
+        collectors.assertClean(`fullhd-codes-t5-${item.hash}`);
       } finally {
         await context.close();
       }
     }
   });
 
-  test('4. Scroll Position Locked on RS/SA & 111/222/333 Switches (#9) + Navbar Links NEVER Reset Build (#10) + Legacy Redirects & Mobile Drawer', async ({
+  test('4. Bug #2 Deterministic 6-Section Scroll-Spy (#eo-222 Рейды & all 6 sections), Scroll-Lock (#9), Nav Preservation (#10), Legacy Redirects & Mobile Drawer', async ({
     browser,
   }) => {
-    // 4a. #9 Scroll-Lock Verification on #rotations, #cores, #raid-tips
+    // 4a. Exact Bug #2 repro on #eo-222 at 1280x800 with real smooth scrolling (reducedMotion: no-preference)
+    const spyRun = await openIsolatedContext(browser, {
+      width: 1280,
+      height: 800,
+      reducedMotion: 'no-preference',
+    });
+    try {
+      await spyRun.page.goto(`${BASE_URL}/#eo-222`, { waitUntil: 'networkidle' });
+      await expect(spyRun.page.locator('html')).toHaveAttribute('data-spec', 'eo');
+      await waitForStableApp(spyRun.page);
+      await revealAndLoadAllImages(spyRun.page);
+
+      const assertNavSectionActive = async (label: string, sectionId: string) => {
+        const headerNav = spyRun.page.locator('header nav');
+        await headerNav.getByRole('link', { name: label, exact: true }).click();
+
+        // Immediate highlight + URL update
+        await expect(
+          headerNav.locator('a[aria-current="location"]'),
+          `[#eo-222 click "${label}"] immediate active tab`,
+        ).toHaveText([label]);
+        await expect
+          .poll(() => new URL(spyRun.page.url()).hash)
+          .toBe(`#eo-222/${sectionId}`);
+
+        // Wait for smooth scroll to settle AND wait past the 850ms navLockRef window
+        // (explicit timed check required to test the 850ms navLockRef expiry + unlocked computeActiveSection)
+        await waitForScrollSettle(spyRun.page);
+        await spyRun.page.evaluate(
+          () =>
+            new Promise<void>((resolve) => {
+              window.setTimeout(() => {
+                window.dispatchEvent(new Event('scroll'));
+                requestAnimationFrame(() => resolve());
+              }, 920);
+            }),
+        );
+
+        // Unlocked scroll-spy MUST still highlight the exact clicked section (NOT Ротации!)
+        await expect(
+          headerNav.locator('a[aria-current="location"]'),
+          `[#eo-222 settled "${label}"] unlocked scroll-spy must keep "${label}" active`,
+        ).toHaveText([label]);
+        await expect
+          .poll(
+            () => new URL(spyRun.page.url()).hash,
+            `[#eo-222 settled "${label}"] URL hash must remain #eo-222/${sectionId}`,
+          )
+          .toBe(`#eo-222/${sectionId}`);
+        await expect(spyRun.page.locator('html')).toHaveAttribute('data-spec', 'eo');
+        await expect(spyRun.page.locator('#build-sheet-heading')).toContainText(
+          'Путь Отрешения — 222',
+        );
+      };
+
+      // Exact Bug #2 repro FIRST: click Рейды -> must highlight Рейды, NOT Ротации!
+      await assertNavSectionActive('Рейды', 'raid-tips');
+      await expect(
+        spyRun.page.locator('header nav').getByRole('link', { name: 'Ротации', exact: true }),
+      ).not.toHaveAttribute('aria-current', 'location');
+
+      // Test all remaining 5 sections cleanly in sequence
+      await assertNavSectionActive('Пантеон', 'pantheon-chaos');
+      await assertNavSectionActive('Коды', 'codes');
+      await assertNavSectionActive('Ротации', 'rotations');
+      await assertNavSectionActive('Ядра', 'cores');
+      await assertNavSectionActive('Сборка', 'skills');
+
+      spyRun.collectors.assertClean('bug2-scroll-spy-eo222');
+    } finally {
+      await spyRun.context.close();
+    }
+
+    // 4b. #9 Scroll-Lock Verification on #rotations, #cores, #raid-tips, #pantheon-chaos, #codes + #10 Footer/Navbar Preservation
     const scrollRun = await openIsolatedContext(browser, { width: 1280, height: 800 });
     try {
       await scrollRun.page.goto(`${BASE_URL}/#rs-111`, { waitUntil: 'networkidle' });
@@ -833,7 +1211,6 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
           sectionId,
         );
         await action();
-        // Wait two rAFs for App.tsx layout-effect / rAF scroll anchor restoration
         await scrollRun.page.evaluate(
           () =>
             new Promise<void>((resolve) =>
@@ -856,40 +1233,7 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
         ).toBeLessThanOrEqual(12);
       };
 
-      // Lock test 1: Scrolled to #rotations -> SA -> 333 -> 222 -> RS -> 111
-      await scrollRun.page.evaluate(() => {
-        const el = document.getElementById('rotations');
-        if (el) {
-          window.scrollTo({
-            top: el.getBoundingClientRect().top + window.scrollY - 64,
-            behavior: 'instant' as ScrollBehavior,
-          });
-        }
-      });
-
-      await assertSectionPinnedAfterAction('rotations', 'RS->SA', async () => {
-        await navSpecGroup.getByRole('button', { name: /Путь Отрешения \(SA\)/ }).click();
-        await expect(scrollRun.page.locator('html')).toHaveAttribute('data-spec', 'eo');
-      });
-      await assertSectionPinnedAfterAction('rotations', '111->333', async () => {
-        await navCoreGroup.getByRole('button', { name: 'Ядра 333' }).click();
-        await expect.poll(() => new URL(scrollRun.page.url()).hash).toMatch(/^#eo-333/);
-      });
-      await assertSectionPinnedAfterAction('rotations', '333->222', async () => {
-        await navCoreGroup.getByRole('button', { name: 'Ядра 222' }).click();
-        await expect.poll(() => new URL(scrollRun.page.url()).hash).toMatch(/^#eo-222/);
-      });
-      await assertSectionPinnedAfterAction('rotations', 'SA->RS', async () => {
-        await navSpecGroup.getByRole('button', { name: /Воплощение Силы \(RS\)/ }).click();
-        await expect(scrollRun.page.locator('html')).toHaveAttribute('data-spec', 'rs');
-      });
-      await assertSectionPinnedAfterAction('rotations', '222->111', async () => {
-        await navCoreGroup.getByRole('button', { name: 'Ядра 111' }).click();
-        await expect.poll(() => new URL(scrollRun.page.url()).hash).toMatch(/^#rs-111/);
-      });
-
-      // Lock test 2: Scrolled to #cores and #raid-tips
-      for (const anchorId of ['cores', 'raid-tips'] as const) {
+      for (const anchorId of ['cores', 'rotations', 'raid-tips', 'pantheon-chaos', 'codes'] as const) {
         await scrollRun.page.evaluate((id) => {
           const el = document.getElementById(id);
           if (el) {
@@ -918,7 +1262,7 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
         });
       }
 
-      // 4b. #10 Navbar & Footer Links MUST NOT Reset #eo-333 to RS-111!
+      // Navbar & Footer 6 section links preserve #eo-333
       await navSpecGroup.getByRole('button', { name: /Путь Отрешения \(SA\)/ }).click();
       await navCoreGroup.getByRole('button', { name: 'Ядра 333' }).click();
       await expect(scrollRun.page.locator('html')).toHaveAttribute('data-spec', 'eo');
@@ -926,36 +1270,16 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
         'Путь Отрешения — 333',
       );
 
-      const navLinks = [
+      const footerLinks = [
         { label: 'Сборка', sectionId: 'skills' },
         { label: 'Ядра', sectionId: 'cores' },
         { label: 'Ротации', sectionId: 'rotations' },
         { label: 'Рейды', sectionId: 'raid-tips' },
+        { label: 'Пантеон и Хаос', sectionId: 'pantheon-chaos' },
+        { label: 'Коды и источники', sectionId: 'codes' },
       ] as const;
 
-      for (const link of navLinks) {
-        await scrollRun.page
-          .locator('header nav')
-          .getByRole('link', { name: link.label, exact: true })
-          .click();
-        await expect(
-          scrollRun.page.locator('html'),
-          `[Navbar "${link.label}"] must preserve data-spec="eo"`,
-        ).toHaveAttribute('data-spec', 'eo');
-        await expect
-          .poll(
-            () => new URL(scrollRun.page.url()).hash,
-            `[Navbar "${link.label}"] URL hash must stay under #eo-333`,
-          )
-          .toBe(`#eo-333/${link.sectionId}`);
-        await expect(
-          scrollRun.page.locator('#build-sheet-heading'),
-          `[Navbar "${link.label}"] active build must stay Путь Отрешения — 333`,
-        ).toContainText('Путь Отрешения — 333');
-      }
-
-      // Also verify Footer section links preserve #eo-333
-      for (const link of navLinks) {
+      for (const link of footerLinks) {
         await scrollRun.page
           .locator('footer nav')
           .getByRole('link', { name: link.label, exact: true })
@@ -969,7 +1293,7 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
         );
       }
 
-      scrollRun.collectors.assertClean('scroll-lock-and-nav-preserve');
+      scrollRun.collectors.assertClean('scroll-lock-and-footer-nav-preserve');
     } finally {
       await scrollRun.context.close();
     }
@@ -991,7 +1315,7 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
       }
     }
 
-    // 4d. Mobile drawer check: interactive RS/SA + 111/222/333 + nav links preserve #eo-222
+    // 4d. Mobile drawer check: all 6 nav links + interactive RS/SA & 111/222/333 preserve #eo-222
     const mob = await openIsolatedContext(browser, { width: 375, height: 812, hasTouch: true });
     try {
       await mob.page.goto(`${BASE_URL}/#rs-111`, { waitUntil: 'networkidle' });
@@ -1000,6 +1324,7 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
       await mob.page.getByRole('button', { name: 'Открыть меню навигации' }).click();
       const mobileNav = mob.page.locator('#mobile-guide-nav');
       await expect(mobileNav).toBeVisible();
+      await expect(mobileNav.locator('ul a')).toHaveText([...EXPECTED_NAV_LABELS]);
       await expect(mobileNav.getByRole('button', { name: /RU\+EN|английских/i })).toHaveCount(0);
       await expect(mobileNav.getByRole('link', { name: /Калькулятор/i })).toHaveCount(0);
 
@@ -1008,10 +1333,10 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
       await expect(mob.page.locator('html')).toHaveAttribute('data-spec', 'eo');
       await expect.poll(() => new URL(mob.page.url()).hash).toBe('#eo-222');
 
-      await mobileNav.getByRole('link', { name: 'Ротации', exact: true }).click();
+      await mobileNav.getByRole('link', { name: 'Пантеон', exact: true }).click();
       await expect(mobileNav).toBeHidden();
       await expect(mob.page.locator('html')).toHaveAttribute('data-spec', 'eo');
-      await expect.poll(() => new URL(mob.page.url()).hash).toBe('#eo-222/rotations');
+      await expect.poll(() => new URL(mob.page.url()).hash).toBe('#eo-222/pantheon-chaos');
 
       mob.collectors.assertClean('mobile-drawer');
     } finally {
@@ -1144,7 +1469,6 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
       await filterBar.getByRole('button', { name: /^Все/ }).click();
       await expect(tips.locator('article')).toHaveCount(allTipsCount);
 
-      // Focus an inline skill chip in RaidTips to confirm accessible label & tooltip
       const firstSkillChip = tips.locator('[role="img"][title]').first();
       await expect(firstSkillChip).toBeVisible();
       const chipLabel = await firstSkillChip.getAttribute('aria-label');
@@ -1158,13 +1482,253 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
     }
   });
 
-  test('6. Zero horizontal overflow & responsive layout across 320/375/768/1280/1440/1920px in RS and SA', async ({
+  test('6. v6 Showcase Sections: #pantheon-chaos (Pantheon Spheres, Chaos 3-1-2/3-3-2/1-3-2 Switcher, Engravings & Alt Drawer) and #codes (5 External Links & 8 Build Codes + Discord Authors)', async ({
+    browser,
+  }) => {
+    const { context, page, collectors } = await openIsolatedContext(browser, {
+      width: 1280,
+      height: 800,
+      grantClipboard: true,
+    });
+
+    try {
+      await page.goto(`${BASE_URL}/#eo-333`, { waitUntil: 'networkidle' });
+      await waitForStableApp(page);
+      await revealAndLoadAllImages(page);
+
+      // --- 6a. #pantheon-chaos ---
+      const pantheonSection = page.locator('#pantheon-chaos');
+      await pantheonSection.scrollIntoViewIfNeeded();
+      await expect(pantheonSection.locator('#pantheon-chaos-heading')).toHaveText(
+        'Пантеон и Хаос',
+      );
+
+      const pantheonCard = pantheonSection.locator('article').first();
+      const chaosCard = pantheonSection.locator('article').nth(1);
+
+      await expect(pantheonCard).toContainText('Пантеон героев');
+      await expect(chaosCard).toContainText('Хаос и Линия фронта');
+
+      // Pantheon copy code button + exact clipboard hex + xSlowly Discord link
+      const pantheonCopyBtn = pantheonCard.getByRole('button', {
+        name: /Скопировать код|Скопировано/,
+      });
+      await expect(pantheonCopyBtn).toContainText('Скопировать код');
+      await pantheonCopyBtn.click();
+      await expect(pantheonCopyBtn).toContainText('Скопировано');
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+        CANONICAL_BUILD_CODES.pantheon,
+      );
+
+      const pantheonAuthorLink = pantheonCard.getByRole('link', { name: /Автор:\s*xSlowly/ });
+      await expect(pantheonAuthorLink).toHaveAttribute(
+        'href',
+        'https://discord.com/channels/567277753607651338/968173313111244850/1550040599154139136',
+      );
+      await expect(pantheonAuthorLink).toHaveAttribute('target', '_blank');
+
+      // Verify all Pantheon skill icons + all 4 pantheon-*.png sphere icons loaded cleanly
+      const pantheonImgAudit = await pantheonCard.evaluate((card, sphereFiles) => {
+        const skillImgs = Array.from(
+          card.querySelectorAll<HTMLImageElement>('img[src*="icons/skills/"]'),
+        );
+        const loadedSkillImgs = skillImgs.filter((i) => i.complete && i.naturalWidth > 0).length;
+        const sphereImgs = Array.from(
+          card.querySelectorAll<HTMLImageElement>('img[src*="icons/ark/pantheon-"]'),
+        );
+        const spheres = sphereFiles.map((file) => {
+          const found = sphereImgs.find((i) => i.src.includes(`icons/ark/${file}`));
+          return {
+            file,
+            found: Boolean(found),
+            loaded: Boolean(found && found.complete && found.naturalWidth > 0),
+          };
+        });
+        return {
+          skillTotal: skillImgs.length,
+          loadedSkillImgs,
+          spheres,
+        };
+      }, PANTHEON_SPHERE_ICON_FILES);
+
+      expect(pantheonImgAudit.skillTotal, 'Pantheon 10 skill icons').toBe(10);
+      expect(pantheonImgAudit.loadedSkillImgs).toBe(pantheonImgAudit.skillTotal);
+      for (const s of pantheonImgAudit.spheres) {
+        expect(s.found, `Missing sphere icon ${s.file}`).toBe(true);
+        expect(s.loaded, `Broken sphere icon ${s.file}`).toBe(true);
+      }
+
+      // Chaos: Interactive 3-1-2 -> 3-3-2 -> 1-3-2 tripod switcher on Печать Двух Начал
+      const tripodGroup = chaosCard.getByRole('group', {
+        name: 'Варианты триподов Печати Двух Начал',
+      });
+      const btn312 = tripodGroup.getByRole('button', { name: '3-1-2', exact: true });
+      const btn332 = tripodGroup.getByRole('button', { name: '3-3-2', exact: true });
+      const btn132 = tripodGroup.getByRole('button', { name: '1-3-2', exact: true });
+
+      await expect(btn312).toHaveAttribute('aria-pressed', 'true');
+      await expect(chaosCard).toContainText('Быстрые руки');
+      await expect(chaosCard).toContainText('Слабое место');
+      await expect(chaosCard).toContainText('Быстрый поток');
+      await expect(chaosCard).toContainText('Комьюнити RU');
+
+      await btn332.click();
+      await expect(btn332).toHaveAttribute('aria-pressed', 'true');
+      await expect(btn312).toHaveAttribute('aria-pressed', 'false');
+      await expect(chaosCard).toContainText('Воронка энергий');
+      await expect(chaosCard).toContainText('Maxroll');
+      await expect(chaosCard.locator('[aria-label="Триподы 3-3-2"]').first()).toBeVisible();
+
+      await btn132.click();
+      await expect(btn132).toHaveAttribute('aria-pressed', 'true');
+      await expect(btn332).toHaveAttribute('aria-pressed', 'false');
+      await expect(chaosCard).toContainText('Закон джунглей');
+      await expect(chaosCard).toContainText('Воронка энергий');
+      await expect(chaosCard).toContainText('Nexus и Inven');
+      await expect(chaosCard.locator('[aria-label="Триподы 1-3-2"]').first()).toBeVisible();
+
+      // Switch back to 3-1-2
+      await btn312.click();
+      await expect(btn312).toHaveAttribute('aria-pressed', 'true');
+
+      // Chaos: 8 skill icons + 5 engraving icons (Засада, Победная эйфория, Безмятежный дух) + 3 evo node icons
+      await expect(chaosCard).toContainText('Засада');
+      await expect(chaosCard).toContainText('Победная эйфория');
+      await expect(chaosCard).toContainText('Безмятежный дух');
+
+      const chaosImgAudit = await chaosCard.evaluate((card) => {
+        const skillImgs = Array.from(
+          card.querySelectorAll<HTMLImageElement>('img[src*="icons/skills/"]'),
+        );
+        const engImgs = Array.from(
+          card.querySelectorAll<HTMLImageElement>('img[src*="icons/engravings/"]'),
+        );
+        const runeImgs = Array.from(
+          card.querySelectorAll<HTMLImageElement>('img[src*="icons/runes/"]'),
+        );
+        const arkImgs = Array.from(
+          card.querySelectorAll<HTMLImageElement>('img[src*="icons/ark/"]'),
+        );
+        const allOk = (list: HTMLImageElement[]) =>
+          list.every((img) => img.complete && img.naturalWidth > 0);
+        return {
+          // 1 flagship + 8 skill strip = 9 skill icons
+          skillCount: skillImgs.length,
+          skillsOk: allOk(skillImgs),
+          engCount: engImgs.length,
+          engOk: allOk(engImgs),
+          engSrcs: engImgs.map((i) => i.src),
+          runeCount: runeImgs.length,
+          runesOk: allOk(runeImgs),
+          arkCount: arkImgs.length,
+          arkOk: allOk(arkImgs),
+        };
+      });
+
+      expect(chaosImgAudit.skillCount, 'Chaos flagship + 8 skill icons').toBe(9);
+      expect(chaosImgAudit.skillsOk, 'All Chaos skill icons loaded').toBe(true);
+      expect(chaosImgAudit.engCount, 'Chaos 5 engraving icons').toBe(5);
+      expect(chaosImgAudit.engOk, 'All Chaos engraving icons loaded').toBe(true);
+      expect(chaosImgAudit.engSrcs.some((s) => s.includes('preemptive-strike'))).toBe(true);
+      expect(chaosImgAudit.engSrcs.some((s) => s.includes('contender'))).toBe(true);
+      expect(chaosImgAudit.engSrcs.some((s) => s.includes('magick-stream'))).toBe(true);
+      expect(chaosImgAudit.runeCount, 'Chaos 8 rune icons').toBe(8);
+      expect(chaosImgAudit.runesOk, 'All Chaos rune icons loaded').toBe(true);
+      expect(chaosImgAudit.arkCount, 'Chaos 3 evolution icons').toBe(3);
+      expect(chaosImgAudit.arkOk, 'All Chaos evolution icons loaded').toBe(true);
+
+      // Collapsible "Альтернативные варианты рейдовых сборок" drawer + Escape close
+      const altToggle = pantheonSection.getByRole('button', {
+        name: /Альтернативные варианты рейдовых сборок/,
+      });
+      await expect(altToggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(pantheonSection.locator('#alt-builds-drawer')).toHaveCount(0);
+
+      await altToggle.click();
+      await expect(altToggle).toHaveAttribute('aria-expanded', 'true');
+      const altDrawer = pantheonSection.locator('#alt-builds-drawer');
+      await expect(altDrawer).toBeVisible();
+      await expect(altDrawer).toContainText('RS 222');
+      await expect(altDrawer).toContainText('RS 221');
+      await expect(altDrawer).toContainText('SA 333');
+      await expect(altDrawer).toContainText('SA 222 / 333');
+
+      await page.keyboard.press('Escape');
+      await expect(altToggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(pantheonSection.locator('#alt-builds-drawer')).toHaveCount(0);
+
+      // --- 6b. #codes (Коды сборок и источники) ---
+      const codesSection = page.locator('#codes');
+      await codesSection.scrollIntoViewIfNeeded();
+      await expect(codesSection.locator('#codes-heading')).toHaveText('Коды сборок и источники');
+
+      // All 5 external resource links with exact hrefs + target="_blank"
+      const expectedResources = [
+        { label: 'Nexus', href: EXTERNAL_RESOURCE_URLS.nexus },
+        { label: 'Inven', href: EXTERNAL_RESOURCE_URLS.invenBoard },
+        { label: 'Гайд RS 222', href: EXTERNAL_RESOURCE_URLS.invenRs222 },
+        { label: 'Видео SA 333', href: EXTERNAL_RESOURCE_URLS.ytSa333 },
+        { label: 'Выбор Т5 в SA 222', href: EXTERNAL_RESOURCE_URLS.discordT5Choice },
+      ] as const;
+
+      for (const res of expectedResources) {
+        const link = codesSection.locator(`a[href="${res.href}"]`).first();
+        await expect(link, `Missing external resource link "${res.label}"`).toBeVisible();
+        await expect(link).toHaveAttribute('target', '_blank');
+        await expect(link).toHaveAttribute('rel', /noopener/);
+        await expect(link).toContainText(res.label);
+      }
+
+      // Verify all 8 build code copy buttons inside #codes work and copy exact 128-char hex codes
+      const copyButtons = codesSection.getByRole('button', { name: /^Скопировать код / });
+      await expect(copyButtons, 'All 8 build code copy buttons inside #codes').toHaveCount(8);
+
+      const expectedCodeSet = new Set<string>(Object.values(CANONICAL_BUILD_CODES));
+      const seenCopiedCodes = new Set<string>();
+
+      for (let i = 0; i < 8; i += 1) {
+        const btn = copyButtons.nth(i);
+        await btn.click();
+        await expect(btn).toContainText('Скопировано');
+        const clip = await page.evaluate(() => navigator.clipboard.readText());
+        expect(clip, `Build code #${i + 1} must be 128-char hex`).toMatch(/^[0-9A-F]{128}$/);
+        expect(
+          expectedCodeSet.has(clip),
+          `Build code #${i + 1} (${clip.slice(0, 12)}...) must match canonical registry`,
+        ).toBe(true);
+        seenCopiedCodes.add(clip);
+      }
+      expect(seenCopiedCodes.size, 'All 8 unique canonical build codes copied').toBe(8);
+
+      // Verify all 8 Discord author links inside #codes
+      const authorLinks = codesSection.locator('a', { hasText: /^Автор:/ });
+      await expect(authorLinks).toHaveCount(8);
+      for (let i = 0; i < 8; i += 1) {
+        const link = authorLinks.nth(i);
+        const href = (await link.getAttribute('href')) ?? '';
+        expect(href, `Author link #${i + 1} Discord URL`).toMatch(
+          /^https:\/\/discord\.com\/channels\/567277753607651338\/968173313111244850\/\d+$/,
+        );
+        await expect(link).toHaveAttribute('target', '_blank');
+      }
+
+      // SA 111 unavailable note rendered in #codes
+      await expect(codesSection).toContainText('Для 111 код не публикуется');
+
+      collectors.assertClean('pantheon-chaos-and-codes');
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('7. Zero horizontal overflow (320-1920px) & zero wrapped desktop navbar links (1024-1920px) in RS and SA', async ({
     browser,
   }) => {
     const viewports = [
       { name: '320px', width: 320, height: 640, hasTouch: true },
       { name: '375px', width: 375, height: 812, hasTouch: true },
       { name: '768px', width: 768, height: 1024, hasTouch: true },
+      { name: '1024px', width: 1024, height: 768, hasTouch: false },
       { name: '1280px', width: 1280, height: 800, hasTouch: false },
       { name: '1440px', width: 1440, height: 900, hasTouch: false },
       { name: '1920px', width: 1920, height: 1080, hasTouch: false },
@@ -1174,7 +1738,7 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
       for (const vp of viewports) {
         const { context, page, collectors } = await openIsolatedContext(browser, vp);
         try {
-          await page.goto(`${BASE_URL}/#${spec}-111`, { waitUntil: 'networkidle' });
+          await page.goto(`${BASE_URL}/#${spec}-333`, { waitUntil: 'networkidle' });
           await expect(page.locator('html')).toHaveAttribute('data-spec', spec);
           await waitForStableApp(page);
 
@@ -1199,11 +1763,17 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
               })
               .map((el) => el.textContent?.trim() ?? '');
 
+            const headerEl = document.querySelector('header');
+            const headerOverflow = headerEl
+              ? headerEl.scrollWidth > headerEl.clientWidth + 1
+              : false;
+
             const buildSection = document.querySelector('#skills');
             const sectionWidth = buildSection?.getBoundingClientRect().width ?? 0;
 
             return {
               overflow,
+              headerOverflow,
               scrollWidth,
               innerWidth,
               h1Bottom: h1Rect?.bottom ?? 0,
@@ -1217,8 +1787,11 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
             layout.overflow,
             `[${spec}/${vp.name}] Horizontal overflow: scrollWidth=${layout.scrollWidth} > innerWidth=${layout.innerWidth}`,
           ).toBe(false);
+          expect(layout.headerOverflow, `[${spec}/${vp.name}] Header horizontal overflow`).toBe(
+            false,
+          );
 
-          if (vp.width >= 1280) {
+          if (vp.width >= 1024) {
             expect(
               layout.wrappedDesktopNav,
               `[${spec}/${vp.name}] Wrapped desktop header controls`,
@@ -1250,7 +1823,7 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
     }
   });
 
-  test('7. Hallmark runtime DOM audit (no blur/text-clip/pure #000/#fff, zero duplicate dividers, active nav, contrast, fonts, focus ring)', async ({
+  test('8. Hallmark runtime DOM audit (no blur/text-clip/pure #000/#fff, zero consecutive duplicate dividers, active nav, contrast, fonts, focus ring)', async ({
     browser,
   }) => {
     const { context, page, collectors } = await openIsolatedContext(browser, {
@@ -1386,6 +1959,7 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
             clipTextViolations,
             pureBlackWhiteViolations,
             loadedFonts: Array.from(new Set(loadedFonts)),
+            dividerCount: dividers.length,
             stackedDividers,
             skillFilterRows,
             tipFilterRows,
@@ -1406,6 +1980,7 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
       expect(rsAudit.blurViolations, 'Hallmark: backdrop-filter blur').toEqual([]);
       expect(rsAudit.clipTextViolations, 'Hallmark: background-clip: text').toEqual([]);
       expect(rsAudit.pureBlackWhiteViolations, 'Hallmark Gate 7a/7b: pure #000/#fff').toEqual([]);
+      expect(rsAudit.dividerCount, 'Expected 5 section dividers across 6 sections').toBe(5);
       expect(rsAudit.stackedDividers, 'Duplicate consecutive .anikka-divider').toEqual([]);
       expect(rsAudit.skillFilterRows, 'Skills filter pills should sit on 1 row').toBe(1);
       expect(rsAudit.tipFilterRows, 'RaidTips filter pills should sit on 1 row').toBe(1);
@@ -1459,7 +2034,7 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
     }
   });
 
-  test('8. Visual Screenshot Capture for v4 QA Review (1920x1080 FullHD, 1280x800 & 375x812)', async ({
+  test('9. Visual Screenshot Capture for v6 QA Review (1920x1080 FullHD, 1280x800 & 375x812)', async ({
     browser,
   }) => {
     test.skip(!SCREENSHOT_DIR, 'Set SCREENSHOT_DIR to capture visual verification screenshots');
@@ -1468,122 +2043,148 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
       fs.mkdirSync(EXTRA_SCREENSHOT_DIR, { recursive: true });
     }
 
-    // 1. RS 111 FullHD 1920x1080 single-screen main build fit
-    const rsFullHd = await openIsolatedContext(browser, { width: 1920, height: 1080 });
-    try {
-      await rsFullHd.page.goto(`${BASE_URL}/#rs-111`, { waitUntil: 'networkidle' });
-      await waitForStableApp(rsFullHd.page);
-      await revealAndLoadAllImages(rsFullHd.page);
-      await rsFullHd.page.evaluate(() =>
-        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }),
-      );
-      await waitForStableApp(rsFullHd.page);
-      await rsFullHd.page.screenshot({
-        path: path.join(SCREENSHOT_DIR, 'v4-rs-fullhd-1920x1080.png'),
-        fullPage: false,
-      });
-      rsFullHd.collectors.assertClean('screenshot-rs-fullhd');
-    } finally {
-      await rsFullHd.context.close();
-    }
-
-    // 2. SA 333 FullHD 1920x1080 single-screen main build fit (Ancient icons & Mokitoki names)
+    // 1. SA 333 FullHD 1920x1080 with T5 switcher «Безграничная мощь» active, contextual Code + Author, 100% single-screen fit
     const eoFullHd = await openIsolatedContext(browser, { width: 1920, height: 1080 });
     try {
       await eoFullHd.page.goto(`${BASE_URL}/#eo-333`, { waitUntil: 'networkidle' });
       await waitForStableApp(eoFullHd.page);
       await revealAndLoadAllImages(eoFullHd.page);
+
+      const boundlessBtn = eoFullHd.page
+        .locator('#skills')
+        .getByRole('button', { name: 'Безграничная мощь', exact: true });
+      await boundlessBtn.click();
+      await expect(boundlessBtn).toHaveAttribute('aria-pressed', 'true');
+      await expect(eoFullHd.page.locator('#ark-passive')).toContainText('Безграничная мощь');
+
       await eoFullHd.page.evaluate(() =>
         window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }),
       );
       await waitForStableApp(eoFullHd.page);
       await eoFullHd.page.screenshot({
-        path: path.join(SCREENSHOT_DIR, 'v4-eo-fullhd-1920x1080.png'),
+        path: path.join(SCREENSHOT_DIR, 'v6-eo333-fullhd-1920x1080.png'),
         fullPage: false,
       });
-      eoFullHd.collectors.assertClean('screenshot-eo-fullhd');
+      eoFullHd.collectors.assertClean('screenshot-v6-eo333-fullhd');
     } finally {
       await eoFullHd.context.close();
     }
 
-    // 3. Compact v5 Raid Rotations Studio (1280x800: Transport Bar + Multi-Lane Timeline Strip + Step Inspector, zero phase grid)
-    const rotRun = await openIsolatedContext(browser, { width: 1280, height: 800 });
+    // 2. Pantheon & Chaos 2-column minimalist showcase (1280x800)
+    const pantheonRun = await openIsolatedContext(browser, { width: 1280, height: 800 });
     try {
-      await rotRun.page.goto(`${BASE_URL}/#rs-333`, { waitUntil: 'networkidle' });
-      await waitForStableApp(rotRun.page);
-      await revealAndLoadAllImages(rotRun.page);
+      await pantheonRun.page.goto(`${BASE_URL}/#eo-333`, { waitUntil: 'networkidle' });
+      await waitForStableApp(pantheonRun.page);
+      await revealAndLoadAllImages(pantheonRun.page);
 
-      const timelineRegion = rotRun.page
-        .locator('#rotation-timeline')
-        .getByRole('region', { name: /Шкала ротации/ });
-      await timelineRegion.locator('button').nth(6).click();
-
-      await rotRun.page.evaluate(() => {
-        const el = document.getElementById('rotations-heading');
-        if (el) {
-          const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - 64);
-          window.scrollTo({ top, behavior: 'instant' as ScrollBehavior });
-        }
-      });
-      await waitForStableApp(rotRun.page);
-      await rotRun.page.screenshot({
-        path: path.join(SCREENSHOT_DIR, 'v5-rotations-1280x800.png'),
+      await pantheonRun.page
+        .locator('header nav')
+        .getByRole('link', { name: 'Пантеон', exact: true })
+        .click();
+      await waitForScrollSettle(pantheonRun.page);
+      await waitForStableApp(pantheonRun.page);
+      await pantheonRun.page.screenshot({
+        path: path.join(SCREENSHOT_DIR, 'v6-pantheon-chaos-1280x800.png'),
         fullPage: false,
       });
-
-      rotRun.collectors.assertClean('screenshot-rotations');
-    } finally {
-      await rotRun.context.close();
-    }
-
-    // 4. Raid Tips with inline skill icons + Core Comparison Matrix check (1280x800)
-    const tipsRun = await openIsolatedContext(browser, { width: 1280, height: 800 });
-    try {
-      await tipsRun.page.goto(`${BASE_URL}/#eo-333`, { waitUntil: 'networkidle' });
-      await waitForStableApp(tipsRun.page);
-      await revealAndLoadAllImages(tipsRun.page);
-
-      await tipsRun.page.evaluate(() => {
-        const el = document.getElementById('raid-tips-heading');
-        if (el) {
-          const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - 64);
-          window.scrollTo({ top, behavior: 'instant' as ScrollBehavior });
-        }
-      });
-      await waitForStableApp(tipsRun.page);
-      await tipsRun.page.screenshot({
-        path: path.join(SCREENSHOT_DIR, 'v4-raid-tips-1280x800.png'),
-        fullPage: false,
-      });
-
       if (EXTRA_SCREENSHOT_DIR) {
-        await tipsRun.page.evaluate(() => {
-          const el = document.getElementById('cores-heading');
-          if (el) {
-            const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - 64);
-            window.scrollTo({ top, behavior: 'instant' as ScrollBehavior });
-          }
+        await pantheonRun.page
+          .locator('#pantheon-chaos')
+          .getByRole('button', { name: /Альтернативные варианты рейдовых сборок/ })
+          .click();
+        await pantheonRun.page.locator('#pantheon-chaos').screenshot({
+          path: path.join(EXTRA_SCREENSHOT_DIR, 'qa-pantheon-chaos-full.png'),
         });
-        await waitForStableApp(tipsRun.page);
-        await tipsRun.page.screenshot({
-          path: path.join(EXTRA_SCREENSHOT_DIR, 'v4-cores-matrix-1280x800.png'),
+        await pantheonRun.page.evaluate(() =>
+          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }),
+        );
+        await pantheonRun.page
+          .locator('#skills')
+          .getByRole('button', { name: 'Безграничная мощь', exact: true })
+          .click();
+        await waitForStableApp(pantheonRun.page);
+        await pantheonRun.page.screenshot({
+          path: path.join(EXTRA_SCREENSHOT_DIR, 'qa-eo333-header-1280x800.png'),
           fullPage: false,
         });
       }
-
-      tipsRun.collectors.assertClean('screenshot-raid-tips');
+      pantheonRun.collectors.assertClean('screenshot-v6-pantheon-chaos');
     } finally {
-      await tipsRun.context.close();
+      await pantheonRun.context.close();
     }
 
-    // 5. Mobile 375x812 responsive check
+    // 3. Build Codes, Discord Authors & External Resources showcase (1280x800)
+    const codesRun = await openIsolatedContext(browser, { width: 1280, height: 800 });
+    try {
+      await codesRun.page.goto(`${BASE_URL}/#rs-222`, { waitUntil: 'networkidle' });
+      await waitForStableApp(codesRun.page);
+      await revealAndLoadAllImages(codesRun.page);
+
+      await codesRun.page
+        .locator('header nav')
+        .getByRole('link', { name: 'Коды', exact: true })
+        .click();
+      await waitForScrollSettle(codesRun.page);
+      await waitForStableApp(codesRun.page);
+      await codesRun.page.screenshot({
+        path: path.join(SCREENSHOT_DIR, 'v6-codes-sources-1280x800.png'),
+        fullPage: false,
+      });
+      if (EXTRA_SCREENSHOT_DIR) {
+        await codesRun.page.locator('#codes').screenshot({
+          path: path.join(EXTRA_SCREENSHOT_DIR, 'qa-codes-full.png'),
+        });
+      }
+      codesRun.collectors.assertClean('screenshot-v6-codes-sources');
+    } finally {
+      await codesRun.context.close();
+    }
+
+    // 4. Proof of Bug #2 fix: #eo-222/raid-tips with Рейды highlighted in Navbar (1280x800)
+    const raidTipsNavRun = await openIsolatedContext(browser, {
+      width: 1280,
+      height: 800,
+      reducedMotion: 'no-preference',
+    });
+    try {
+      await raidTipsNavRun.page.goto(`${BASE_URL}/#eo-222`, { waitUntil: 'networkidle' });
+      await waitForStableApp(raidTipsNavRun.page);
+      await revealAndLoadAllImages(raidTipsNavRun.page);
+
+      await raidTipsNavRun.page
+        .locator('header nav')
+        .getByRole('link', { name: 'Рейды', exact: true })
+        .click();
+      await waitForScrollSettle(raidTipsNavRun.page);
+      await raidTipsNavRun.page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            window.setTimeout(() => {
+              window.dispatchEvent(new Event('scroll'));
+              requestAnimationFrame(() => resolve());
+            }, 920);
+          }),
+      );
+      await expect(
+        raidTipsNavRun.page.locator('header nav a[aria-current="location"]'),
+      ).toHaveText(['Рейды']);
+      await raidTipsNavRun.page.screenshot({
+        path: path.join(SCREENSHOT_DIR, 'v6-raid-tips-nav-1280x800.png'),
+        fullPage: false,
+      });
+      raidTipsNavRun.collectors.assertClean('screenshot-v6-raid-tips-nav');
+    } finally {
+      await raidTipsNavRun.context.close();
+    }
+
+    // 5. Mobile 375x812 responsive check (SA 333 with T5 switcher & contextual controls)
     const mobRun = await openIsolatedContext(browser, {
       width: 375,
       height: 812,
       hasTouch: true,
     });
     try {
-      await mobRun.page.goto(`${BASE_URL}/#rs-111`, { waitUntil: 'networkidle' });
+      await mobRun.page.goto(`${BASE_URL}/#eo-333`, { waitUntil: 'networkidle' });
       await waitForStableApp(mobRun.page);
       await revealAndLoadAllImages(mobRun.page);
 
@@ -1592,11 +2193,10 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
       );
       await waitForStableApp(mobRun.page);
       await mobRun.page.screenshot({
-        path: path.join(SCREENSHOT_DIR, 'v4-mobile-375x812.png'),
+        path: path.join(SCREENSHOT_DIR, 'v6-mobile-375x812.png'),
         fullPage: false,
       });
-
-      mobRun.collectors.assertClean('screenshot-mobile');
+      mobRun.collectors.assertClean('screenshot-v6-mobile');
     } finally {
       await mobRun.context.close();
     }

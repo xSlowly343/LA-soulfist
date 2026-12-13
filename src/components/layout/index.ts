@@ -3,6 +3,7 @@ export {
   Navbar,
   NAV_SECTIONS,
   NAVBAR_HEIGHT_PX,
+  copyTextToClipboard,
   scrollToGuideSection,
   type NavbarProps,
   type NavSectionItem,

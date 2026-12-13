@@ -3,13 +3,23 @@ import { BookOpen } from 'lucide-react';
 import { CORE_OPTIONS, useGuide } from '@/context/GuideContext';
 import type { CoreId, SpecId } from '@/types/soulfist';
 import { GameIcon } from './GameIcon';
-import { NAV_SECTIONS, scrollToGuideSection } from './Navbar';
+import { scrollToGuideSection } from './Navbar';
 
 export interface FooterProps {
   onOpenGlossary: () => void;
+  onSectionClick?: (sectionId: string) => void;
 }
 
-export function Footer({ onOpenGlossary }: FooterProps) {
+const FOOTER_SECTIONS: readonly { id: string; label: string }[] = [
+  { id: 'skills', label: 'Сборка' },
+  { id: 'cores', label: 'Ядра' },
+  { id: 'rotations', label: 'Ротации' },
+  { id: 'raid-tips', label: 'Рейды' },
+  { id: 'pantheon-chaos', label: 'Пантеон и Хаос' },
+  { id: 'codes', label: 'Коды и источники' },
+] as const;
+
+export function Footer({ onOpenGlossary, onSectionClick }: FooterProps) {
   const { spec, core, selectBuild } = useGuide();
 
   const handleQuickBuild = (nextSpec: SpecId, nextCore: CoreId) => {
@@ -21,6 +31,7 @@ export function Footer({ onOpenGlossary }: FooterProps) {
     sectionId: string,
   ) => {
     event.preventDefault();
+    onSectionClick?.(sectionId);
     scrollToGuideSection(sectionId, spec, core);
   };
 
@@ -30,7 +41,7 @@ export function Footer({ onOpenGlossary }: FooterProps) {
       className="border-t border-[var(--color-rule)] bg-[var(--color-paper-2)]"
     >
       <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:py-8 2xl:max-w-[1520px]">
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.8fr)_minmax(0,1.05fr)]">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.05fr)_minmax(0,1fr)]">
           {/* Guide info & disclaimer */}
           <div>
             <div className="flex items-center gap-2.5">
@@ -61,13 +72,13 @@ export function Footer({ onOpenGlossary }: FooterProps) {
             <p className="font-display-anikka text-base font-semibold text-[var(--color-ink)]">
               Разделы
             </p>
-            <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-              {NAV_SECTIONS.map((item) => (
-                <li key={item.id}>
+            <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+              {FOOTER_SECTIONS.map((item) => (
+                <li key={item.id} className="min-w-0">
                   <a
                     href={`#${spec}-${core}/${item.id}`}
                     onClick={(e) => handleFooterSectionClick(e, item.id)}
-                    className="inline-block py-1 text-[var(--color-ink-2)] transition-colors duration-[var(--dur-short)] hover:text-[var(--color-accent)]"
+                    className="inline-block whitespace-nowrap py-1 text-[var(--color-ink-2)] transition-colors duration-[var(--dur-short)] hover:text-[var(--color-accent)]"
                   >
                     {item.label}
                   </a>
