@@ -66,7 +66,8 @@ export function parseUrlState(): ParsedRouteState {
   }
 
   const params = new URLSearchParams(window.location.search);
-  const querySpec = params.get('spec')?.toLowerCase();
+  const rawQuerySpec = params.get('spec')?.toLowerCase();
+  const querySpec = rawQuerySpec === 'sa' ? 'eo' : rawQuerySpec;
   const queryCore = params.get('core')?.toLowerCase();
 
   let spec: SpecId | undefined = isSpecId(querySpec) ? querySpec : undefined;
@@ -80,9 +81,9 @@ export function parseUrlState(): ParsedRouteState {
   const rawHash = window.location.hash.replace(/^#/, '').trim().toLowerCase();
   if (rawHash) {
     const [buildPart, sectionPart] = rawHash.split('/');
-    const buildMatch = buildPart.match(/^(rs|eo)(?:[-_](base|111|222|333))?$/);
+    const buildMatch = buildPart.match(/^(rs|eo|sa)(?:[-_](base|111|222|333))?$/);
     if (buildMatch) {
-      const matchedSpec = buildMatch[1];
+      const matchedSpec = buildMatch[1] === 'sa' ? 'eo' : buildMatch[1];
       const matchedCore = buildMatch[2];
       if (isSpecId(matchedSpec)) spec = matchedSpec;
       if (isCoreId(matchedCore)) {
@@ -304,12 +305,19 @@ export function GuideProvider({ children }: { children: ReactNode }) {
 
   const getShareUrl = useCallback(
     (sectionId?: string): string => {
+      const shareSlug = `${spec === 'eo' ? 'sa' : spec}-${core}`;
+      const cleanSection = sectionId?.replace(/^#/, '').trim();
       if (typeof window === 'undefined') {
-        return buildHashString(spec, core, sectionId);
+        return cleanSection ? `${shareSlug}/#${cleanSection}` : `${shareSlug}/`;
       }
       const url = new URL(window.location.href);
+      const basePath = url.pathname
+        .replace(/\/index\.html$/i, '/')
+        .replace(/\/(?:rs|sa|eo)-(?:111|222|333)\/?$/i, '/');
+      const normalizedBase = basePath.endsWith('/') ? basePath : `${basePath}/`;
+      url.pathname = `${normalizedBase}${shareSlug}/`;
       url.search = '';
-      url.hash = buildHashString(spec, core, sectionId);
+      url.hash = cleanSection ? `#${cleanSection}` : '';
       return url.toString();
     },
     [spec, core],

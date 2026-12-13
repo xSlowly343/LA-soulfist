@@ -3,12 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0d1115" />
-    <title>Ки-мастер — рейдовый гайд (декабрь 2026)</title>
-    <meta
-      name="description"
-      content="Интерактивный рейдовый гайд по Ки-мастеру (декабрь 2026): «Воплощение Силы» и «Путь Отрешения», Система А.Р.К., Созвездия А.Р.К. 111/222/333, ротации и калькулятор откатов."
-    />
+    <meta name="theme-color" content="#D8A84E" />
+    <title>Ки-мастер — гайд по классу</title>
+
+    <!-- Discord / OpenGraph preview: strictly title + 1200x630 image, zero description text -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://xslowly343.github.io/LA-soulfist/" />
+    <meta property="og:title" content="Ки-мастер — гайд по классу" />
+    <meta property="og:image" content="https://xslowly343.github.io/LA-soulfist/og/main.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Ки-мастер — гайд по классу" />
+    <meta name="twitter:image" content="https://xslowly343.github.io/LA-soulfist/og/main.png" />
 
     <!-- Inline Anikka Ki Focus SVG favicon (zero external/broken path risk on GitHub Pages) -->
     <link
@@ -25,15 +33,16 @@
       rel="stylesheet"
     />
 
-    <!-- Instant pre-hydration spec theme sync from URL hash/query (#eo-333, ?spec=eo) -->
+    <!-- Instant pre-hydration spec theme sync from URL hash/query (#eo-333, #sa-333, ?spec=eo) -->
     <script>
       (function () {
         try {
           var hash = (window.location.hash || '').replace(/^#/, '').toLowerCase();
           var params = new URLSearchParams(window.location.search);
           var spec = params.get('spec');
-          if (!spec && /^(rs|eo)(?:[-_](?:base|111|222|333))?(?:\/.*)?$/.test(hash)) {
-            spec = hash.slice(0, 2);
+          if (spec === 'sa') spec = 'eo';
+          if (!spec && /^(rs|eo|sa)(?:[-_](?:base|111|222|333))?(?:\/.*)?$/.test(hash)) {
+            spec = hash.slice(0, 2) === 'sa' ? 'eo' : hash.slice(0, 2);
           }
           if (spec === 'rs' || spec === 'eo') {
             document.documentElement.setAttribute('data-spec', spec);

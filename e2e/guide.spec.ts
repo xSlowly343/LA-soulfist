@@ -2201,4 +2201,229 @@ test.describe('Lost Ark RU Soulfist v6 Complete E2E, Scroll-Spy, T5 Switcher, Pa
       await mobRun.context.close();
     }
   });
+
+  test('10. v7 Discord OpenGraph Embeds (7x 1200x630 PNGs, Zero Description Meta, Static Per-Build Share Routes, Redirects & Share Button URLs)', async ({
+    browser,
+  }) => {
+    const DIST_DIR = path.resolve(process.cwd(), 'dist');
+    const SITE_ORIGIN = 'https://xslowly343.github.io/LA-soulfist';
+
+    // 10a. Verify all 7 bespoke OG PNGs in dist/og/ exist and have exact 1200x630 IHDR dimensions
+    const expectedImages = [
+      'main.png',
+      'rs-111.png',
+      'rs-222.png',
+      'rs-333.png',
+      'sa-111.png',
+      'sa-222.png',
+      'sa-333.png',
+    ] as const;
+
+    for (const file of expectedImages) {
+      const fullPath = path.join(DIST_DIR, 'og', file);
+      expect(fs.existsSync(fullPath), `Missing OG PNG in dist/og/${file}`).toBe(true);
+      const buf = fs.readFileSync(fullPath);
+      // PNG magic header + IHDR width/height at offsets 16..24
+      expect(buf.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))).toBe(true);
+      const width = buf.readUInt32BE(16);
+      const height = buf.readUInt32BE(20);
+      expect({ file, width, height }).toEqual({ file, width: 1200, height: 630 });
+    }
+
+    // 10b. Verify static HTML OG/Twitter tags on root dist/index.html + all 9 build routes (and ZERO description/site_name!)
+    const staticPages = [
+      {
+        relPath: 'index.html',
+        ogUrl: `${SITE_ORIGIN}/`,
+        ogTitle: 'Ки-мастер — гайд по классу',
+        ogImage: `${SITE_ORIGIN}/og/main.png`,
+        themeColor: '#D8A84E',
+      },
+      {
+        relPath: path.join('rs-111', 'index.html'),
+        ogUrl: `${SITE_ORIGIN}/rs-111/`,
+        ogTitle: 'Ки-мастер — Воплощение Силы 111 («Небесное дао»)',
+        ogImage: `${SITE_ORIGIN}/og/rs-111.png`,
+        themeColor: '#E05A47',
+      },
+      {
+        relPath: path.join('rs-222', 'index.html'),
+        ogUrl: `${SITE_ORIGIN}/rs-222/`,
+        ogTitle: 'Ки-мастер — Воплощение Силы 222 («Излучение ки»)',
+        ogImage: `${SITE_ORIGIN}/og/rs-222.png`,
+        themeColor: '#E05A47',
+      },
+      {
+        relPath: path.join('rs-333', 'index.html'),
+        ogUrl: `${SITE_ORIGIN}/rs-333/`,
+        ogTitle: 'Ки-мастер — Воплощение Силы 333 («Упоение мощью»)',
+        ogImage: `${SITE_ORIGIN}/og/rs-333.png`,
+        themeColor: '#E05A47',
+      },
+      {
+        relPath: path.join('sa-111', 'index.html'),
+        ogUrl: `${SITE_ORIGIN}/sa-111/`,
+        ogTitle: 'Ки-мастер — Путь Отрешения 111 («Величие пустоты»)',
+        ogImage: `${SITE_ORIGIN}/og/sa-111.png`,
+        themeColor: '#2EC4B6',
+      },
+      {
+        relPath: path.join('sa-222', 'index.html'),
+        ogUrl: `${SITE_ORIGIN}/sa-222/`,
+        ogTitle: 'Ки-мастер — Путь Отрешения 222 («Сокровище отрёкшихся»)',
+        ogImage: `${SITE_ORIGIN}/og/sa-222.png`,
+        themeColor: '#2EC4B6',
+      },
+      {
+        relPath: path.join('sa-333', 'index.html'),
+        ogUrl: `${SITE_ORIGIN}/sa-333/`,
+        ogTitle: 'Ки-мастер — Путь Отрешения 333 («Точка равновесия»)',
+        ogImage: `${SITE_ORIGIN}/og/sa-333.png`,
+        themeColor: '#2EC4B6',
+      },
+      {
+        relPath: path.join('eo-111', 'index.html'),
+        ogUrl: `${SITE_ORIGIN}/eo-111/`,
+        ogTitle: 'Ки-мастер — Путь Отрешения 111 («Величие пустоты»)',
+        ogImage: `${SITE_ORIGIN}/og/sa-111.png`,
+        themeColor: '#2EC4B6',
+      },
+      {
+        relPath: path.join('eo-222', 'index.html'),
+        ogUrl: `${SITE_ORIGIN}/eo-222/`,
+        ogTitle: 'Ки-мастер — Путь Отрешения 222 («Сокровище отрёкшихся»)',
+        ogImage: `${SITE_ORIGIN}/og/sa-222.png`,
+        themeColor: '#2EC4B6',
+      },
+      {
+        relPath: path.join('eo-333', 'index.html'),
+        ogUrl: `${SITE_ORIGIN}/eo-333/`,
+        ogTitle: 'Ки-мастер — Путь Отрешения 333 («Точка равновесия»)',
+        ogImage: `${SITE_ORIGIN}/og/sa-333.png`,
+        themeColor: '#2EC4B6',
+      },
+    ] as const;
+
+    for (const entry of staticPages) {
+      const fullPath = path.join(DIST_DIR, entry.relPath);
+      expect(fs.existsSync(fullPath), `Missing static HTML dist/${entry.relPath}`).toBe(true);
+      const html = fs.readFileSync(fullPath, 'utf8');
+
+      expect(html, `[${entry.relPath}] og:type`).toContain(
+        '<meta property="og:type" content="website" />',
+      );
+      expect(html, `[${entry.relPath}] og:url`).toContain(
+        `<meta property="og:url" content="${entry.ogUrl}" />`,
+      );
+      expect(html, `[${entry.relPath}] og:title`).toContain(
+        `<meta property="og:title" content="${entry.ogTitle}" />`,
+      );
+      expect(html, `[${entry.relPath}] og:image`).toContain(
+        `<meta property="og:image" content="${entry.ogImage}" />`,
+      );
+      expect(html, `[${entry.relPath}] og:image:type`).toContain(
+        '<meta property="og:image:type" content="image/png" />',
+      );
+      expect(html, `[${entry.relPath}] og:image:width`).toContain(
+        '<meta property="og:image:width" content="1200" />',
+      );
+      expect(html, `[${entry.relPath}] og:image:height`).toContain(
+        '<meta property="og:image:height" content="630" />',
+      );
+      expect(html, `[${entry.relPath}] twitter:card`).toContain(
+        '<meta name="twitter:card" content="summary_large_image" />',
+      );
+      expect(html, `[${entry.relPath}] twitter:title`).toContain(
+        `<meta name="twitter:title" content="${entry.ogTitle}" />`,
+      );
+      expect(html, `[${entry.relPath}] twitter:image`).toContain(
+        `<meta name="twitter:image" content="${entry.ogImage}" />`,
+      );
+      expect(html, `[${entry.relPath}] theme-color`).toContain(
+        `<meta name="theme-color" content="${entry.themeColor}" />`,
+      );
+
+      // CRITICAL DISCORD RULE: strictly NO description or og:site_name meta tags
+      expect(html, `[${entry.relPath}] must omit name="description"`).not.toMatch(
+        /<meta[^>]+name=["']description["']/i,
+      );
+      expect(html, `[${entry.relPath}] must omit og:description`).not.toMatch(
+        /<meta[^>]+property=["']og:description["']/i,
+      );
+      expect(html, `[${entry.relPath}] must omit twitter:description`).not.toMatch(
+        /<meta[^>]+name=["']twitter:description["']/i,
+      );
+      expect(html, `[${entry.relPath}] must omit og:site_name`).not.toMatch(
+        /<meta[^>]+property=["']og:site_name["']/i,
+      );
+    }
+
+    // 10c. Verify live Chromium redirects for /sa-333/, /rs-222/, /sa-111/#rotations, /eo-222/ + Navbar Ссылка URLs
+    const redirectCases = [
+      {
+        route: '/sa-333/',
+        expectedSpec: 'eo',
+        expectedHash: '#eo-333',
+        expectedHeading: 'Путь Отрешения — 333',
+        expectedCoreText: 'Точка равновесия',
+        expectedSharePath: '/sa-333/',
+      },
+      {
+        route: '/rs-222/',
+        expectedSpec: 'rs',
+        expectedHash: '#rs-222',
+        expectedHeading: 'Воплощение Силы — 222',
+        expectedCoreText: 'Излучение ки',
+        expectedSharePath: '/rs-222/',
+      },
+      {
+        route: '/sa-111/#rotations',
+        expectedSpec: 'eo',
+        expectedHash: '#eo-111/rotations',
+        expectedHeading: 'Путь Отрешения — 111',
+        expectedCoreText: 'Величие пустоты',
+        expectedSharePath: '/sa-111/',
+      },
+      {
+        route: '/eo-222/',
+        expectedSpec: 'eo',
+        expectedHash: '#eo-222',
+        expectedHeading: 'Путь Отрешения — 222',
+        expectedCoreText: 'Сокровище отрёкшихся',
+        expectedSharePath: '/sa-222/',
+      },
+    ] as const;
+
+    for (const rc of redirectCases) {
+      const { context, page, collectors } = await openIsolatedContext(browser, {
+        width: 1280,
+        height: 800,
+        grantClipboard: true,
+      });
+      try {
+        await page.goto(`${BASE_URL}${rc.route}`, { waitUntil: 'networkidle' });
+        await waitForStableApp(page);
+
+        await expect(page.locator('html')).toHaveAttribute('data-spec', rc.expectedSpec);
+        await expect.poll(() => new URL(page.url()).hash).toBe(rc.expectedHash);
+        await expect(page.locator('#build-sheet-heading')).toContainText(rc.expectedHeading);
+        await expect(page.locator('#ark-grid')).toContainText(rc.expectedCoreText);
+
+        // Verify Navbar «Ссылка» emits clean Discord-ready per-build share URL
+        const shareBtn = page
+          .locator('header')
+          .getByRole('button', { name: 'Скопировать ссылку на текущую сборку' });
+        await shareBtn.click();
+        await expect(shareBtn).toContainText('Скопировано');
+        const copiedUrl = await page.evaluate(() => navigator.clipboard.readText());
+        expect(copiedUrl, `[${rc.route}] copied Discord share URL`).toBe(
+          `${BASE_URL}${rc.expectedSharePath}`,
+        );
+
+        collectors.assertClean(`v7-redirect-${rc.route}`);
+      } finally {
+        await context.close();
+      }
+    }
+  });
 });
