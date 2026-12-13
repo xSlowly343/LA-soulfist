@@ -548,7 +548,7 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
     }
   });
 
-  test('2. Upgraded Rotations Studio (#1/#2/#6): Phase-Grouped Cast Sequence, Strict +1 Adrenaline on all 6 Openers, Zero-Overlap Timeline & Step Inspector', async ({
+  test('2. Compact Rotations Studio (v5): No Phase Grid, Strict +1 Adrenaline on all 6 Openers, Zero-Overlap Timeline & Step Inspector', async ({
     browser,
   }) => {
     for (const item of ALL_SIX_BUILDS) {
@@ -566,48 +566,57 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
         await expect(rotSection.locator('#rotations-heading')).toHaveText('Ротация в рейде');
 
         const timeline = rotSection.locator('#rotation-timeline');
-        const castGroup = timeline.getByRole('group', {
-          name: 'Выбор шага ротации со стаками Адреналина и Предназначением',
-        });
 
-        // Verify phase-grouped structure renders >= 2 phase headers on every opener
-        const phaseHeaderCount = await castGroup.locator(':scope > div').count();
-        expect(
-          phaseHeaderCount,
-          `[${item.hash}] opener must render phase-grouped Cast Sequence`,
-        ).toBeGreaterThanOrEqual(2);
+        // v5: Upper phase-grouped "Последовательность умений" block must NOT exist anywhere in #rotations
+        await expect(
+          rotSection,
+          `[${item.hash}] "Последовательность умений" phase grid must be completely removed`,
+        ).not.toContainText('Последовательность умений');
+        await expect(
+          timeline.getByRole('group', {
+            name: 'Выбор шага ротации со стаками Адреналина и Предназначением',
+          }),
+        ).toHaveCount(0);
 
         // #2: Verify STRICT +1 Adrenaline progression on every opener (1/6 -> 2/6 -> ... -> 6/6)
-        // and +0 on pure Z-stance (3-я ступень Силы / Досрочная отмена) and SA Z-strikes!
-        const openerTiles = await castGroup.locator('button').evaluateAll((buttons) =>
-          buttons.map((btn) => ({
-            ariaLabel: btn.getAttribute('aria-label') ?? '',
-            text: (btn.textContent ?? '').replace(/[\u00A0\u202F]/g, ' ').trim(),
-          })),
-        );
+        // and +0 on pure Z-stance (3-я ступень Силы / Досрочная отмена) and SA Z-strikes
+        // by stepping through the multi-lane timeline buttons and synchronized Step Inspector!
+        const timelineRegion = timeline.getByRole('region', { name: /Шкала ротации/ });
+        const openerButtons = timelineRegion.locator('button');
+        const openerCount = await openerButtons.count();
+        expect(openerCount, `[${item.hash}] opener step count`).toBeGreaterThanOrEqual(8);
 
-        expect(openerTiles.length, `[${item.hash}] opener step count`).toBeGreaterThanOrEqual(8);
+        const adrMeter = timeline.locator('[role="img"][aria-label^="Стаки Адреналина:"]');
+        const adrHeaderRow = adrMeter.locator('..').locator(':scope > div').first();
 
         let prevStacks = 0;
         let sawSix = false;
         const observedBuildupSequence: number[] = [];
 
-        for (let i = 0; i < openerTiles.length; i += 1) {
-          const tile = openerTiles[i];
-          const stackMatch = tile.ariaLabel.match(/Адреналин\s+([0-6])\s+из\s+6/);
+        for (let i = 0; i < openerCount; i += 1) {
+          const btn = openerButtons.nth(i);
+          await btn.click();
+
+          const ariaLabel = (await btn.getAttribute('aria-label')) ?? '';
+          const stackMatch = ariaLabel.match(/Адреналин\s+([0-6])\s+из\s+6/);
           expect(stackMatch, `[${item.hash}] step #${i + 1} missing Adrenaline aria-label`).toBeTruthy();
           const stacks = Number(stackMatch![1]);
 
+          await expect(timeline).toContainText(`Шаг ${i + 1} из ${openerCount}`);
+          await expect(adrMeter).toHaveAttribute('aria-label', `Стаки Адреналина: ${stacks} из 6`);
+
+          const headerText = normalizeSpaces(await adrHeaderRow.innerText());
+          const hasPlusOneBadge = /\+1\s*[1-6]\s*\/\s*6/.test(headerText);
+
           const isPureStanceOrZStrike =
             /3-я ступень Силы|Досрочная отмена|Шаг отступника|Касание отступника|Венец отступника/i.test(
-              tile.ariaLabel,
+              ariaLabel,
             );
-          const hasPlusOneBadge = /\+1\s*[1-6]\/6/.test(tile.text);
 
           if (isPureStanceOrZStrike) {
             expect(
               stacks,
-              `[${item.hash}] step #${i + 1} ("${tile.ariaLabel}") must be +0 Adrenaline (got ${prevStacks} -> ${stacks})`,
+              `[${item.hash}] step #${i + 1} ("${ariaLabel}") must be +0 Adrenaline (got ${prevStacks} -> ${stacks})`,
             ).toBe(prevStacks);
             expect(
               hasPlusOneBadge,
@@ -616,11 +625,11 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
           } else if (prevStacks < 6) {
             expect(
               stacks,
-              `[${item.hash}] step #${i + 1} ("${tile.ariaLabel}") must increment strictly +1 (${prevStacks} -> ${prevStacks + 1}, got ${stacks})`,
+              `[${item.hash}] step #${i + 1} ("${ariaLabel}") must increment strictly +1 (${prevStacks} -> ${prevStacks + 1}, got ${stacks})`,
             ).toBe(prevStacks + 1);
             expect(
               hasPlusOneBadge,
-              `[${item.hash}] buildup step #${i + 1} (${stacks}/6) should display +1 badge`,
+              `[${item.hash}] buildup step #${i + 1} (${stacks}/6) should display +1 badge in inspector`,
             ).toBe(true);
             observedBuildupSequence.push(stacks);
           } else {
@@ -658,7 +667,7 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
           `[${item.hash}] Scenario tablist (top=${headerAlign.tablistTop}) must not climb above #rotations-heading (top=${headerAlign.h2Top})`,
         ).toBeGreaterThanOrEqual(headerAlign.h2Top - 2);
 
-        // Verify zero overlapping timeline blocks across ALL scenarios in this build
+        // Verify zero overlapping timeline blocks & absence of phase grid across ALL scenarios in this build
         const scenarioTabs = timeline.getByRole('tablist', { name: 'Сценарии ротации' }).getByRole('tab');
         const scenarioCount = await scenarioTabs.count();
         expect(scenarioCount, `[${item.hash}] must expose >= 2 rotation scenarios`).toBeGreaterThanOrEqual(2);
@@ -667,6 +676,7 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
           if (s > 0) {
             await scenarioTabs.nth(s).click();
           }
+          await expect(rotSection).not.toContainText('Последовательность умений');
           const overlaps = await timeline.evaluate((root) => {
             const trackRegion = root.querySelector('[role="region"][aria-label*="Шкала ротации"]');
             if (!trackRegion) return ['MISSING_TRACK_REGION'];
@@ -699,7 +709,7 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
         if (item.hash === '#rs-333' || item.hash === '#eo-333') {
           await expect(timeline).toContainText('Стаки Адреналина');
           await expect(timeline).toContainText('Предназначение');
-          await expect(timeline.locator('[role="img"][aria-label^="Стаки Адреналина:"]')).toBeVisible();
+          await expect(adrMeter).toBeVisible();
 
           // Play / Pause
           const playBtn = timeline.getByRole('button', { name: 'Запуск', exact: true });
@@ -709,16 +719,15 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
           await pauseBtn.click();
           await expect(playBtn).toBeVisible();
 
-          // Reset -> Next -> Step 7 click -> Keyboard ArrowRight / ArrowLeft
+          // Reset -> Next -> Step 7 click on timeline -> Keyboard ArrowRight / ArrowLeft
           await timeline.getByRole('button', { name: 'Сбросить ротацию к началу' }).click();
           await expect(timeline).toContainText(/Шаг 1 из/);
           await timeline.getByRole('button', { name: 'Следующий шаг ротации' }).click();
           await expect(timeline).toContainText(/Шаг 2 из/);
 
-          await castGroup.locator('button').nth(6).click();
+          await timelineRegion.locator('button').nth(6).click();
           await expect(timeline).toContainText(/Шаг 7 из/);
 
-          const timelineRegion = timeline.getByRole('region', { name: /Шкала ротации/ });
           await timelineRegion.focus();
           await page.keyboard.press('ArrowRight');
           await expect(timeline).toContainText(/Шаг 8 из/);
@@ -1497,19 +1506,17 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
       await eoFullHd.context.close();
     }
 
-    // 3. Upgraded Raid Rotations Studio (1280x800, phase-grouped Cast Sequence, +1 Adrenaline, Предназначение)
+    // 3. Compact v5 Raid Rotations Studio (1280x800: Transport Bar + Multi-Lane Timeline Strip + Step Inspector, zero phase grid)
     const rotRun = await openIsolatedContext(browser, { width: 1280, height: 800 });
     try {
       await rotRun.page.goto(`${BASE_URL}/#rs-333`, { waitUntil: 'networkidle' });
       await waitForStableApp(rotRun.page);
       await revealAndLoadAllImages(rotRun.page);
 
-      const castGroup = rotRun.page
+      const timelineRegion = rotRun.page
         .locator('#rotation-timeline')
-        .getByRole('group', {
-          name: 'Выбор шага ротации со стаками Адреналина и Предназначением',
-        });
-      await castGroup.locator('button').nth(6).click();
+        .getByRole('region', { name: /Шкала ротации/ });
+      await timelineRegion.locator('button').nth(6).click();
 
       await rotRun.page.evaluate(() => {
         const el = document.getElementById('rotations-heading');
@@ -1520,25 +1527,9 @@ test.describe('Lost Ark RU Soulfist v4 FullHD, Mokitoki Ark, Bible Rotations, Sc
       });
       await waitForStableApp(rotRun.page);
       await rotRun.page.screenshot({
-        path: path.join(SCREENSHOT_DIR, 'v4-rotations-1280x800.png'),
+        path: path.join(SCREENSHOT_DIR, 'v5-rotations-1280x800.png'),
         fullPage: false,
       });
-
-      if (EXTRA_SCREENSHOT_DIR) {
-        // Also capture the lower timeline + synchronized Step Inspector for complete visual QA
-        await rotRun.page.evaluate(() => {
-          const track = document.querySelector('[role="region"][aria-label*="Шкала ротации"]');
-          if (track) {
-            const top = Math.max(0, track.getBoundingClientRect().top + window.scrollY - 120);
-            window.scrollTo({ top, behavior: 'instant' as ScrollBehavior });
-          }
-        });
-        await waitForStableApp(rotRun.page);
-        await rotRun.page.screenshot({
-          path: path.join(EXTRA_SCREENSHOT_DIR, 'v4-rotations-timeline-inspector-1280x800.png'),
-          fullPage: false,
-        });
-      }
 
       rotRun.collectors.assertClean('screenshot-rotations');
     } finally {

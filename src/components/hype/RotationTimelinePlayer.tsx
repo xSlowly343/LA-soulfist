@@ -105,7 +105,6 @@ function formatHypeOrShenState(
 interface DestinyMeta {
   active: boolean;
   isProc: boolean;
-  shortLabel: string;
   fullLabel: string;
 }
 
@@ -142,63 +141,13 @@ function parseDestinyState(rawState?: string): DestinyMeta {
       /[1-3]\/3/.test(fullLabel) ||
       /#\d/.test(fullLabel));
 
-  const active = !isNeutral;
-
-  let shortLabel = 'Подготовка';
-  if (isCounterOnly) {
-    const countMatch = fullLabel.match(/\d+\/\d+/);
-    shortLabel = countMatch ? `Счётчик ${countMatch[0]}` : 'Счётчик';
-  } else if (lower.startsWith('восстановлен') || lower.startsWith('переход в усталость')) {
-    shortLabel = 'Усталость';
-  } else if (lower.startsWith('набор шэнь')) {
-    const segMatch = fullLabel.match(/1 сегмент|2 сегмента|3 сегмента/i);
-    shortLabel = segMatch ? segMatch[0] : 'Набор шэнь';
-  } else if (lower.startsWith('выход из серии') || lower.startsWith('старт нового')) {
-    shortLabel = 'Новый цикл';
-  } else if (!isNeutral) {
-    if (lower.includes('небесное дао')) {
-      shortLabel = 'Небесное дао';
-    } else if (lower.includes('излучение ки')) {
-      shortLabel = 'Излучение ки';
-    } else if (lower.includes('упоение мощью')) {
-      const procNum = fullLabel.match(/#\d(?:–#\d)?/);
-      shortLabel = procNum ? `Упоение ${procNum[0]}` : 'Упоение мощью';
-    } else if (lower.includes('величие пустоты')) {
-      shortLabel = 'Величие пустоты';
-    } else if (lower.includes('сокровище отр')) {
-      const stageMatch = fullLabel.match(/[1-3]\/3/);
-      shortLabel = stageMatch ? `Сокровище ${stageMatch[0]}` : 'Сокровище';
-    } else if (lower.includes('новая гармония')) {
-      if (lower.includes('52,5%')) shortLabel = 'Гармония +52,5%';
-      else if (lower.includes('35%')) shortLabel = 'Гармония +35%';
-      else if (lower.includes('двойной срез')) shortLabel = 'Срез КД Печати';
-      else shortLabel = 'Новая гармония';
-    } else if (lower.includes('священное равновесие') || lower.includes('точка равновесия')) {
-      if (lower.includes('35%')) shortLabel = 'Равновесие +35%';
-      else shortLabel = 'Равновесие';
-    } else if (lower.includes('готовы 3 сегмента') || lower.includes('3 сегмента')) {
-      shortLabel = '3 сегмента';
-    } else if (lower.includes('готовы 3 звезды') || lower.includes('3 звезды')) {
-      shortLabel = '3 звезды';
-    } else if (lower.includes('сила') || lower.includes('силы')) {
-      shortLabel = 'Сила';
-    } else {
-      shortLabel = fullLabel.length > 16 ? `${fullLabel.slice(0, 15)}…` : fullLabel;
-    }
-  } else {
-    const countMatch = fullLabel.match(/\d+\/\d+/);
-    shortLabel = countMatch ? countMatch[0] : 'Подготовка';
-  }
-
-  return { active, isProc, shortLabel, fullLabel };
+  return { active: !isNeutral, isProc, fullLabel };
 }
 
 interface AdrenalineStepInfo {
   stacks: number;
   isMax: boolean;
-  isJustCapped: boolean;
-  kind: 'gain' | 'refresh' | 'stance' | 'z-strike' | 'neutral';
-  tileBadgeDelta: string | null;
+  deltaLabel: string | null;
   inspectorNote: string;
 }
 
@@ -214,9 +163,7 @@ function describeAdrenalineStep(
     return {
       stacks,
       isMax,
-      isJustCapped: false,
-      kind: 'stance',
-      tileBadgeDelta: null,
+      deltaLabel: null,
       inspectorNote: 'Переключение стойки стаков не добавляет (+0).',
     };
   }
@@ -225,9 +172,7 @@ function describeAdrenalineStep(
     return {
       stacks,
       isMax,
-      isJustCapped: false,
-      kind: 'z-strike',
-      tileBadgeDelta: null,
+      deltaLabel: null,
       inspectorNote: 'Удар Отрешения стаки с нуля не набирает (+0), бьёт под готовыми 6/6.',
     };
   }
@@ -238,9 +183,7 @@ function describeAdrenalineStep(
         return {
           stacks,
           isMax: false,
-          isJustCapped: false,
-          kind: 'gain',
-          tileBadgeDelta: '+1',
+          deltaLabel: '+1',
           inspectorNote: 'Прирост +1 стак за применение (1 из 6).',
         };
       }
@@ -248,18 +191,14 @@ function describeAdrenalineStep(
         return {
           stacks,
           isMax: true,
-          isJustCapped: false,
-          kind: 'refresh',
-          tileBadgeDelta: null,
+          deltaLabel: null,
           inspectorNote: 'Вход в цикл при готовых 6/6: применение продлевает таймер на 6 с.',
         };
       }
       return {
         stacks,
         isMax: false,
-        isJustCapped: false,
-        kind: 'neutral',
-        tileBadgeDelta: null,
+        deltaLabel: null,
         inspectorNote: 'Начальное состояние стаков в этом сценарии.',
       };
     }
@@ -268,9 +207,7 @@ function describeAdrenalineStep(
       return {
         stacks,
         isMax,
-        isJustCapped: stacks === 6,
-        kind: 'gain',
-        tileBadgeDelta: '+1',
+        deltaLabel: '+1',
         inspectorNote:
           stacks === 6
             ? 'Набран шестой стак: полный бонус шанса крита и силы атаки.'
@@ -283,9 +220,7 @@ function describeAdrenalineStep(
     return {
       stacks,
       isMax: true,
-      isJustCapped: false,
-      kind: 'refresh',
-      tileBadgeDelta: null,
+      deltaLabel: null,
       inspectorNote: 'Продлевает 6/6 Адреналина на следующие 6 с.',
     };
   }
@@ -293,20 +228,9 @@ function describeAdrenalineStep(
   return {
     stacks,
     isMax: false,
-    isJustCapped: false,
-    kind: 'neutral',
-    tileBadgeDelta: null,
+    deltaLabel: null,
     inspectorNote: 'Подготовка стаков перед основным окном урона.',
   };
-}
-
-interface PhaseGroup {
-  id: string;
-  label: string;
-  accentColorVar: string;
-  entries: Array<{ step: RotationStep; index: number }>;
-  startSec: number;
-  endSec: number;
 }
 
 function getPhaseAccentColor(label: string): string {
@@ -333,55 +257,6 @@ function getPhaseAccentColor(label: string): string {
     return 'var(--color-accent)';
   }
   return 'var(--status-info)';
-}
-
-function groupStepsByPhase(steps: RotationStep[]): {
-  groups: PhaseGroup[];
-  hasExplicitPhases: boolean;
-} {
-  const hasExplicitPhases = steps.some((st) => Boolean(st.phaseLabel?.trim()));
-  if (!hasExplicitPhases) {
-    const startSec = steps[0]?.timestampSec ?? 0;
-    const last = steps[steps.length - 1];
-    const endSec = last ? last.timestampSec + Math.max(0.4, last.durationSec) : 0;
-    return {
-      hasExplicitPhases: false,
-      groups: [
-        {
-          id: 'phase-all',
-          label: 'Последовательность умений',
-          accentColorVar: 'var(--color-accent)',
-          entries: steps.map((step, index) => ({ step, index })),
-          startSec,
-          endSec,
-        },
-      ],
-    };
-  }
-
-  const groups: PhaseGroup[] = [];
-  for (let i = 0; i < steps.length; i += 1) {
-    const step = steps[i];
-    const label = step.phaseLabel?.trim() || 'Основной цикл';
-    const current = groups[groups.length - 1];
-    const stepEnd = step.timestampSec + Math.max(0.4, step.durationSec);
-
-    if (current && current.label === label) {
-      current.entries.push({ step, index: i });
-      current.endSec = Math.max(current.endSec, stepEnd);
-    } else {
-      groups.push({
-        id: `phase-${groups.length}-${step.id}`,
-        label,
-        accentColorVar: getPhaseAccentColor(label),
-        entries: [{ step, index: i }],
-        startSec: step.timestampSec,
-        endSec: stepEnd,
-      });
-    }
-  }
-
-  return { groups, hasExplicitPhases: true };
 }
 
 interface PositionedStep {
@@ -633,7 +508,6 @@ export function RotationTimelinePlayer({
     }
   };
 
-  const { groups: phaseGroups } = useMemo(() => groupStepsByPhase(sortedSteps), [sortedSteps]);
   const rulerTicks = useMemo(() => buildRulerTicks(totalDurationSec), [totalDurationSec]);
   const { items: timelineItems, laneCount } = useMemo(
     () => computeTimelineLayout(sortedSteps, totalDurationSec),
@@ -726,183 +600,8 @@ export function RotationTimelinePlayer({
         aria-labelledby={scenarios.length > 1 ? `rotation-tab-${activeScenario.id}` : undefined}
         className="anikka-panel overflow-hidden"
       >
-        {/* 2. HERO FEATURE: At-a-Glance Visual Cast Sequence Grouped by Phase */}
-        <div className="p-4 sm:p-5">
-          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-display-anikka text-base font-semibold text-[var(--color-ink)] sm:text-lg">
-              Последовательность умений
-            </h3>
-            <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--color-muted)]">
-              <span className="inline-flex items-center gap-1.5">
-                <GameIcon
-                  iconKey="adrenaline"
-                  label="Адреналин"
-                  category="engravings"
-                  size={16}
-                  rounded="xs"
-                />
-                <span>+1 стак за умение, ульту и Т-умение</span>
-              </span>
-              <span className="font-tabular text-[var(--color-ink-2)]">
-                {sortedSteps.length} шагов
-              </span>
-            </div>
-          </div>
-
-          <div
-            role="group"
-            aria-label="Выбор шага ротации со стаками Адреналина и Предназначением"
-            className="divide-y divide-[var(--border-subtle)]"
-          >
-            {phaseGroups.map((group, groupIdx) => {
-              const firstOrder = group.entries[0]?.step.order ?? 1;
-              const lastOrder = group.entries[group.entries.length - 1]?.step.order ?? firstOrder;
-              const rangeLabel =
-                firstOrder === lastOrder ? `#${firstOrder}` : `#${firstOrder}–#${lastOrder}`;
-
-              return (
-                <div
-                  key={group.id}
-                  className={groupIdx === 0 ? 'pb-3.5 last:pb-0' : 'py-3.5 first:pt-0 last:pb-0'}
-                >
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span
-                        aria-hidden="true"
-                        className="h-3.5 w-1 shrink-0 rounded-full"
-                        style={{ backgroundColor: group.accentColorVar }}
-                      />
-                      <span className="text-xs font-semibold text-[var(--color-ink)] sm:text-sm">
-                        {group.label}
-                      </span>
-                    </div>
-                    <span className="font-tabular text-xs text-[var(--color-muted)]">
-                      {rangeLabel} ({formatRuDec(group.startSec, 1)}–{formatRuDec(group.endSec, 1)} с)
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                    {group.entries.map(({ step, index }) => {
-                      const isActive = index === safeStepIndex;
-                      const stepTitle = step.skillName.ru;
-                      const iconKey = step.iconKey || step.skillId;
-                      const prevStep = index > 0 ? sortedSteps[index - 1] : undefined;
-                      const adr = describeAdrenalineStep(step, prevStep);
-                      const destiny = parseDestinyState(step.destinyState);
-                      const highlightIconBorder = step.isKeyBurst
-                        ? 'var(--color-accent)'
-                        : destiny.isProc
-                          ? 'var(--color-seal)'
-                          : undefined;
-
-                      return (
-                        <button
-                          key={`tile-${step.id}`}
-                          type="button"
-                          aria-pressed={isActive}
-                          aria-label={`Шаг ${step.order}: ${stepTitle}, ${formatRuDec(step.timestampSec, 1)} с, Адреналин ${adr.stacks} из 6, Предназначение: ${destiny.fullLabel}`}
-                          title={`#${step.order} ${stepTitle} (${formatRuDec(step.timestampSec, 1)} с) — Адреналин ${adr.stacks}/6, Предназначение: ${destiny.fullLabel}`}
-                          onClick={() => selectStep(index, true)}
-                          className={`group relative flex min-h-[86px] flex-col justify-start gap-2 overflow-hidden rounded-[var(--radius-sm)] border p-2.5 text-left transition-colors duration-200 active:translate-y-px ${
-                            isActive
-                              ? 'border-[var(--color-accent)] bg-[var(--accent-muted)]'
-                              : step.isKeyBurst
-                                ? 'border-[var(--color-seal)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-3)]'
-                                : destiny.isProc
-                                  ? 'border-[var(--accent-border)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-3)]'
-                                  : 'border-[var(--color-rule)] bg-[var(--color-paper)] hover:border-[var(--border-strong)] hover:bg-[var(--color-paper-3)]'
-                          }`}
-                        >
-                          {(isActive || step.isKeyBurst) && (
-                            <span
-                              aria-hidden="true"
-                              className="pointer-events-none absolute inset-x-0 top-0 h-0.5"
-                              style={{
-                                backgroundColor: isActive
-                                  ? 'var(--color-accent)'
-                                  : 'var(--color-seal)',
-                              }}
-                            />
-                          )}
-
-                          {/* Top row: Order + Timestamp + Adrenaline Stack Pill */}
-                          <div className="flex w-full items-center justify-between gap-1.5">
-                            <div className="font-tabular flex min-w-0 items-baseline gap-1.5">
-                              <span className="text-xs font-semibold text-[var(--color-seal)]">
-                                #{step.order}
-                              </span>
-                              <span className="text-[11px] text-[var(--color-muted)]">
-                                {formatRuDec(step.timestampSec, 1)} с
-                              </span>
-                            </div>
-
-                            <span
-                              className={`font-tabular inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-xs)] border px-1.5 py-0.5 text-[11px] leading-none font-semibold ${
-                                adr.kind === 'stance' || adr.kind === 'z-strike'
-                                  ? 'border-[var(--border-subtle)] bg-[var(--color-paper-2)] text-[var(--color-ink-2)]'
-                                  : adr.isMax
-                                    ? 'border-[var(--color-seal)] bg-[var(--color-paper-2)] text-[var(--color-seal)]'
-                                    : 'border-[var(--accent-border)] bg-[var(--color-paper-2)] text-[var(--color-ink)]'
-                              }`}
-                            >
-                              {adr.tileBadgeDelta && (
-                                <span className="text-[var(--color-seal)]">
-                                  {adr.tileBadgeDelta}
-                                </span>
-                              )}
-                              <span>{adr.stacks}/6</span>
-                            </span>
-                          </div>
-
-                          {/* Center row: Crisp 36x36 Skill Icon + Skill Name */}
-                          <div className="flex w-full items-center gap-2">
-                            <GameIcon
-                              iconKey={iconKey}
-                              label={stepTitle}
-                              size={36}
-                              borderColor={highlightIconBorder}
-                            />
-                            <span className="min-w-0 flex-1 text-xs leading-snug font-medium text-[var(--color-ink)] line-clamp-2">
-                              {stepTitle}
-                            </span>
-                          </div>
-
-                          {/* Subtle Burst / Destiny Marker Row */}
-                          {(step.isKeyBurst || destiny.active) && (
-                            <div className="mt-auto flex w-full items-center justify-between gap-1 border-t border-[var(--border-subtle)] pt-1.5">
-                              <span
-                                className={`min-w-0 truncate text-[11px] leading-tight font-medium ${
-                                  isActive
-                                    ? 'text-[var(--color-ink)]'
-                                    : destiny.isProc
-                                      ? 'text-[var(--color-accent)]'
-                                      : destiny.active
-                                        ? 'text-[var(--color-ink-2)]'
-                                        : 'text-[var(--color-seal)]'
-                                }`}
-                              >
-                                {destiny.active ? destiny.shortLabel : 'Ключевой удар'}
-                              </span>
-                              {step.isKeyBurst && (
-                                <Flame
-                                  aria-hidden="true"
-                                  className="h-3.5 w-3.5 shrink-0 text-[var(--color-accent)]"
-                                />
-                              )}
-                            </div>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* 3. Interactive Multi-Lane Playback Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-rule)] bg-[var(--color-paper-2)] px-4 py-2.5 sm:px-5">
+        {/* 2. Interactive Multi-Lane Playback Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--color-paper-2)] px-4 py-2.5 sm:px-5">
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
@@ -990,7 +689,7 @@ export function RotationTimelinePlayer({
           </div>
         </div>
 
-        {/* 4. Proportional Multi-Lane Cast Track (Zero-Overlap Dynamic Lanes + GPU Playhead) */}
+        {/* 3. Proportional Multi-Lane Cast Track (Zero-Overlap Dynamic Lanes + GPU Playhead) */}
         <div
           tabIndex={0}
           role="region"
@@ -1114,7 +813,7 @@ export function RotationTimelinePlayer({
           </div>
         </div>
 
-        {/* 5. Synchronized Step Inspector */}
+        {/* 4. Synchronized Step Inspector */}
         <div className="border-t border-[var(--color-rule)] bg-[var(--color-paper-2)] p-4 sm:p-5">
           <div className="grid gap-4 lg:grid-cols-12">
             {/* Left: Identity (44x44 Icon), 6-Segment Adrenaline Meter, Предназначение Chip, Tactical Note */}
@@ -1184,8 +883,13 @@ export function RotationTimelinePlayer({
                       />
                       <span>Стаки Адреналина</span>
                     </span>
-                    <span className="font-tabular font-semibold text-[var(--color-ink)]">
-                      {activeAdr.stacks} / 6
+                    <span className="font-tabular inline-flex items-center gap-1.5 font-semibold text-[var(--color-ink)]">
+                      {activeAdr.deltaLabel && (
+                        <span className="rounded-[var(--radius-xs)] border border-[var(--accent-border)] bg-[var(--color-paper)] px-1.5 py-0.5 text-[11px] leading-none text-[var(--color-seal)]">
+                          {activeAdr.deltaLabel}
+                        </span>
+                      )}
+                      <span>{activeAdr.stacks} / 6</span>
                     </span>
                   </div>
 
