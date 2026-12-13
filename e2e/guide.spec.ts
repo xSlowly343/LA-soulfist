@@ -2202,8 +2202,9 @@ test.describe('Lost Ark RU Soulfist v6 Complete E2E, Scroll-Spy, T5 Switcher, Pa
     }
   });
 
-  test('10. v7 Discord OpenGraph Embeds (7x 1200x630 PNGs, Zero Description Meta, Static Per-Build Share Routes, Redirects & Share Button URLs)', async ({
+  test('10. v7/v8 Discord OpenGraph Embeds, Soulfist Class Emblem Favicons, Static Share Routes & Redirects', async ({
     browser,
+    request,
   }) => {
     const DIST_DIR = path.resolve(process.cwd(), 'dist');
     const SITE_ORIGIN = 'https://xslowly343.github.io/LA-soulfist';
@@ -2356,7 +2357,60 @@ test.describe('Lost Ark RU Soulfist v6 Complete E2E, Scroll-Spy, T5 Switcher, Pa
       expect(html, `[${entry.relPath}] must omit og:site_name`).not.toMatch(
         /<meta[^>]+property=["']og:site_name["']/i,
       );
+
+      // v8 Soulfist Class Emblem favicons: zero inline data:image/svg+xml, all 4 authentic assets linked
+      const faviconPrefix = entry.relPath === 'index.html' ? './' : '../';
+      expect(html, `[${entry.relPath}] must not use inline data:image/svg+xml favicon`).not.toContain(
+        'data:image/svg+xml',
+      );
+      expect(html, `[${entry.relPath}] 32x32 PNG favicon`).toContain(
+        `<link rel="icon" type="image/png" sizes="32x32" href="${faviconPrefix}favicon-32x32.png" />`,
+      );
+      expect(html, `[${entry.relPath}] 64x64 PNG favicon`).toContain(
+        `<link rel="icon" type="image/png" sizes="64x64" href="${faviconPrefix}favicon-64x64.png" />`,
+      );
+      expect(html, `[${entry.relPath}] ICO favicon`).toContain(
+        `<link rel="icon" href="${faviconPrefix}favicon.ico" sizes="any" />`,
+      );
+      expect(html, `[${entry.relPath}] Apple touch icon`).toContain(
+        `<link rel="apple-touch-icon" sizes="180x180" href="${faviconPrefix}apple-touch-icon.png" />`,
+      );
     }
+
+    // 10b-2. Verify all 4 Soulfist favicon files exist in dist/ with exact dimensions/headers and return HTTP 200 on vite preview
+    const expectedPngFavicons = [
+      { file: 'favicon-32x32.png', width: 32, height: 32 },
+      { file: 'favicon-64x64.png', width: 64, height: 64 },
+      { file: 'apple-touch-icon.png', width: 180, height: 180 },
+    ] as const;
+
+    for (const icon of expectedPngFavicons) {
+      const fullPath = path.join(DIST_DIR, icon.file);
+      expect(fs.existsSync(fullPath), `Missing favicon in dist/${icon.file}`).toBe(true);
+      const buf = fs.readFileSync(fullPath);
+      expect(buf.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))).toBe(true);
+      expect({
+        file: icon.file,
+        width: buf.readUInt32BE(16),
+        height: buf.readUInt32BE(20),
+      }).toEqual(icon);
+
+      const res = await request.get(`${BASE_URL}/${icon.file}`);
+      expect(res.status(), `HTTP 200 for /${icon.file} on vite preview`).toBe(200);
+    }
+
+    const icoPath = path.join(DIST_DIR, 'favicon.ico');
+    expect(fs.existsSync(icoPath), 'Missing favicon in dist/favicon.ico').toBe(true);
+    const icoBuf = fs.readFileSync(icoPath);
+    expect(icoBuf.readUInt16LE(0), 'ICO reserved bytes').toBe(0);
+    expect(icoBuf.readUInt16LE(2), 'ICO type = 1').toBe(1);
+    expect(icoBuf.readUInt16LE(4), 'ICO image count = 2 (32x32 + 64x64)').toBe(2);
+    expect(icoBuf.readUInt8(6), 'ICO entry #1 width = 32').toBe(32);
+    expect(icoBuf.readUInt8(7), 'ICO entry #1 height = 32').toBe(32);
+    expect(icoBuf.readUInt8(22), 'ICO entry #2 width = 64').toBe(64);
+    expect(icoBuf.readUInt8(23), 'ICO entry #2 height = 64').toBe(64);
+    const icoRes = await request.get(`${BASE_URL}/favicon.ico`);
+    expect(icoRes.status(), 'HTTP 200 for /favicon.ico on vite preview').toBe(200);
 
     // 10c. Verify live Chromium redirects for /sa-333/, /rs-222/, /sa-111/#rotations, /eo-222/ + Navbar Ссылка URLs
     const redirectCases = [
