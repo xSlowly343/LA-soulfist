@@ -51,13 +51,22 @@
 
     <script>
       (function () {
-        var rawHash = (window.location.hash || '').replace(/^#/, '').trim();
-        var targetHash = '#rs-222';
+        var buildHash = '#rs-222';
+        var validSection = /^(skills|cores|rotations|raid-tips|pantheon-chaos|codes)$/i;
+        var rawHash = (window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
+        var targetHash = buildHash;
         if (rawHash) {
-          if (/^(rs|eo|sa)(?:[-_](?:base|111|222|333))?(?:\/.*)?$/i.test(rawHash)) {
-            targetHash = '#' + rawHash;
-          } else {
-            targetHash = '#rs-222/' + rawHash;
+          var buildMatch = rawHash.match(/^(rs|eo|sa)(?:[-_](base|111|222|333))?(?:\/(.+))?$/);
+          if (buildMatch) {
+            var hashSpec = buildMatch[1] === 'sa' ? 'eo' : buildMatch[1];
+            var hashCore = buildMatch[2] === 'base' ? '111' : (buildMatch[2] || '');
+            var hashSection = (buildMatch[3] || '').replace(/^\/+|\/+$/g, '');
+            var resolvedBuild = hashCore ? '#' + hashSpec + '-' + hashCore : buildHash;
+            targetHash = validSection.test(hashSection)
+              ? resolvedBuild + '/' + hashSection
+              : resolvedBuild;
+          } else if (validSection.test(rawHash)) {
+            targetHash = buildHash + '/' + rawHash;
           }
         }
         var search = window.location.search || '';

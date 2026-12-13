@@ -1,8 +1,51 @@
 import type { IconCategory, IconManifest } from '@/types/soulfist';
 
+const BUILD_ROUTE_SEGMENT_RE = /\/(?:rs|sa|eo)-(?:111|222|333)(?:\/(?:index\.html)?)?$/i;
+
 /**
- * Resolves any public asset path safely for both local Vite dev (`/`)
- * and GitHub Pages subpath hosting (`base: './'`).
+ * Captures the true SPA root pathname ONCE at module initialization
+ * (before any `history.replaceState` call mutates `window.location.pathname`
+ * to a pretty build route like `/LA-soulfist/rs-111/` or `/sa-333/`).
+ * Always starts and ends with `/` (e.g. `'/LA-soulfist/'` on GitHub Pages, `'/'` locally).
+ */
+function detectAppRootPath(): string {
+  if (typeof window === 'undefined') {
+    const base = import.meta.env.BASE_URL || '/';
+    if (base === './' || base === '.') {
+      return '/';
+    }
+    const withLeading = base.startsWith('/') ? base : `/${base}`;
+    return withLeading.endsWith('/') ? withLeading : `${withLeading}/`;
+  }
+
+  let pathname = window.location.pathname || '/';
+  pathname = pathname.replace(/\/index\.html$/i, '/');
+  pathname = pathname.replace(BUILD_ROUTE_SEGMENT_RE, '/');
+
+  if (!pathname.startsWith('/')) {
+    pathname = `/${pathname}`;
+  }
+  if (!pathname.endsWith('/')) {
+    pathname = `${pathname}/`;
+  }
+
+  return pathname.replace(/\/{2,}/g, '/');
+}
+
+const APP_ROOT_PATH = detectAppRootPath();
+
+/**
+ * Returns the immutable SPA root path with leading and trailing slashes
+ * (e.g. `'/LA-soulfist/'` on GitHub Pages, `'/'` on local dev/preview).
+ */
+export function getAppRootPath(): string {
+  return APP_ROOT_PATH;
+}
+
+/**
+ * Resolves any public asset path safely as a root-anchored absolute path
+ * (`${APP_ROOT_PATH}${cleanPath}`), preventing 404s after `history.replaceState`
+ * switches `window.location.pathname` to `/rs-111/` or `/LA-soulfist/sa-333/`.
  */
 export function resolveAssetPath(relativePath: string): string {
   if (!relativePath) return '';
@@ -10,15 +53,12 @@ export function resolveAssetPath(relativePath: string): string {
     return relativePath;
   }
 
-  const normalized = relativePath.replace(/^\.?\//, '');
-  const base = import.meta.env.BASE_URL || './';
-
-  if (base === './' || base === '.') {
-    return `./${normalized}`;
+  if (APP_ROOT_PATH !== '/' && relativePath.startsWith(APP_ROOT_PATH)) {
+    return relativePath;
   }
 
-  const trimmedBase = base.endsWith('/') ? base : `${base}/`;
-  return `${trimmedBase}${normalized}`;
+  const cleanPath = relativePath.replace(/^(?:\.\/)+/, '').replace(/^\/+/, '');
+  return `${APP_ROOT_PATH}${cleanPath}`;
 }
 
 export const ART_ASSETS = {

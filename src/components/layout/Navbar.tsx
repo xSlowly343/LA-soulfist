@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { BookOpen, Check, Link2, Menu, X } from 'lucide-react';
-import { CORE_OPTIONS, useGuide } from '@/context/GuideContext';
+import {
+  CORE_OPTIONS,
+  buildPrettyPathUrl,
+  scrollToSectionWithOffset,
+  useGuide,
+} from '@/context/GuideContext';
 import type { CoreId, SpecId } from '@/types/soulfist';
 import { GameIcon } from './GameIcon';
 
@@ -42,34 +47,16 @@ export function scrollToGuideSection(
 ): void {
   if (typeof window === 'undefined') return;
 
-  const prefersReducedMotion =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const behavior: ScrollBehavior = prefersReducedMotion ? 'auto' : 'smooth';
+  scrollToSectionWithOffset(sectionId);
 
-  if (sectionId === 'overview') {
-    window.scrollTo({ top: 0, behavior });
-    const nextHash = `#${spec}-${core}`;
-    const nextUrl = `${window.location.pathname}${window.location.search}${nextHash}`;
-    if (window.location.hash !== nextHash) {
+  const nextUrl = buildPrettyPathUrl(spec, core, sectionId);
+  const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (currentUrl !== nextUrl) {
+    try {
       window.history.replaceState(null, '', nextUrl);
+    } catch {
+      // Ignore restricted history API contexts
     }
-    return;
-  }
-
-  const target = document.getElementById(sectionId);
-  if (target) {
-    const rect = target.getBoundingClientRect();
-    const header = document.querySelector('header');
-    const headerHeight = header ? header.getBoundingClientRect().height : NAVBAR_HEIGHT_PX;
-    const targetTop = Math.max(0, window.scrollY + rect.top - headerHeight - 8);
-    window.scrollTo({ top: targetTop, behavior });
-  }
-
-  const nextHash = `#${spec}-${core}/${sectionId}`;
-  const nextUrl = `${window.location.pathname}${window.location.search}${nextHash}`;
-  if (window.location.hash !== nextHash) {
-    window.history.replaceState(null, '', nextUrl);
   }
 }
 
@@ -102,7 +89,7 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
 }
 
 export function Navbar({ onOpenGlossary, activeSection, onSectionClick }: NavbarProps) {
-  const { spec, core, setSpec, setCore, getShareUrl } = useGuide();
+  const { spec, core, setSpec, setCore, navigateToSection, getShareUrl } = useGuide();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
@@ -154,7 +141,7 @@ export function Navbar({ onOpenGlossary, activeSection, onSectionClick }: Navbar
       setDrawerOpen(false);
     }
     onSectionClick?.(sectionId === 'overview' ? 'skills' : sectionId);
-    scrollToGuideSection(sectionId, spec, core);
+    navigateToSection(sectionId);
   };
 
   return (
@@ -166,7 +153,7 @@ export function Navbar({ onOpenGlossary, activeSection, onSectionClick }: Navbar
         <div className="mx-auto flex h-full max-w-[1360px] items-center justify-between gap-2 px-4 sm:px-6 xl:gap-3 2xl:max-w-[1520px]">
           {/* Brand mark */}
           <a
-            href={`#${spec}-${core}`}
+            href={buildPrettyPathUrl(spec, core)}
             onClick={(e) => handleSectionLinkClick(e, 'overview')}
             className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] py-1 text-[var(--color-ink)] transition-colors duration-[var(--dur-short)] hover:text-[var(--color-accent)] sm:gap-2"
           >
@@ -192,7 +179,7 @@ export function Navbar({ onOpenGlossary, activeSection, onSectionClick }: Navbar
               return (
                 <a
                   key={item.id}
-                  href={`#${spec}-${core}/${item.id}`}
+                  href={buildPrettyPathUrl(spec, core, item.id)}
                   onClick={(e) => handleSectionLinkClick(e, item.id)}
                   aria-current={isCurrent ? 'location' : undefined}
                   className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-[var(--radius-sm)] px-2 py-1 text-[13px] font-medium leading-6 transition-colors duration-[var(--dur-short)] xl:px-2.5 xl:text-sm 2xl:px-3 ${
@@ -415,7 +402,7 @@ export function Navbar({ onOpenGlossary, activeSection, onSectionClick }: Navbar
                   return (
                     <li key={item.id}>
                       <a
-                        href={`#${spec}-${core}/${item.id}`}
+                        href={buildPrettyPathUrl(spec, core, item.id)}
                         onClick={(e) => handleSectionLinkClick(e, item.id)}
                         aria-current={isCurrent ? 'location' : undefined}
                         className={`flex min-h-11 items-center whitespace-nowrap rounded-[var(--radius-sm)] border px-3.5 py-2 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)] ${

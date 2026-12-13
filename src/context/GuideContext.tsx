@@ -15,10 +15,24 @@ import type {
   LocalizedName,
   SpecId,
 } from '@/types/soulfist';
-import { loadIconManifest } from '@/utils/assetPath';
+import { getAppRootPath, loadIconManifest } from '@/utils/assetPath';
 
 const VALID_SPECS: readonly SpecId[] = ['rs', 'eo'] as const;
 const VALID_CORES: readonly CoreId[] = ['111', '222', '333'] as const;
+
+export const VALID_SECTION_IDS = [
+  'skills',
+  'cores',
+  'rotations',
+  'raid-tips',
+  'pantheon-chaos',
+  'codes',
+] as const;
+
+export type GuideSectionId = (typeof VALID_SECTION_IDS)[number];
+
+const PATH_BUILD_SEGMENT_RE = /\/(rs|sa|eo)-(111|222|333)(?:\/(?:index\.html)?)?$/i;
+const SCROLL_URL_THROTTLE_MS = 60;
 
 export const CORE_OPTIONS: readonly { id: CoreId; label: string; shortLabel: string }[] = [
   { id: '111', label: '111', shortLabel: '111' },
@@ -46,6 +60,52 @@ function isCoreId(value: string | null | undefined): value is CoreId {
   return Boolean(value && (VALID_CORES as readonly string[]).includes(value));
 }
 
+export function isGuideSectionId(value: string | null | undefined): value is GuideSectionId {
+  return Boolean(value && (VALID_SECTION_IDS as readonly string[]).includes(value));
+}
+
+export function normalizeSectionId(value: string | null | undefined): GuideSectionId | undefined {
+  if (!value) return undefined;
+  const clean = value.replace(/^#/, '').trim().toLowerCase();
+  if (!clean) return undefined;
+  if (clean === 'overview') return 'skills';
+  return isGuideSectionId(clean) ? clean : undefined;
+}
+
+/**
+ * Maps internal spec + core to the clean public URL segment (`rs-111`, `sa-333`).
+ */
+export function toPrettyBuildSegment(spec: SpecId, core: CoreId): string {
+  return `${spec === 'eo' ? 'sa' : 'rs'}-${core}`;
+}
+
+function getCleanSearch(): string {
+  if (typeof window === 'undefined' || !window.location.search) return '';
+  const params = new URLSearchParams(window.location.search);
+  params.delete('spec');
+  params.delete('core');
+  const serialized = params.toString();
+  return serialized ? `?${serialized}` : '';
+}
+
+function hasBuildSegmentInPathname(): boolean {
+  if (typeof window === 'undefined') return false;
+  return PATH_BUILD_SEGMENT_RE.test(window.location.pathname || '');
+}
+
+/**
+ * Builds the root-anchored pretty URL for a build & optional section
+ * (omits `#skills` at the top so the top URL stays crisp `/rs-111/` or `/LA-soulfist/sa-333/`).
+ */
+export function buildPrettyPathUrl(spec: SpecId, core: CoreId, sectionId?: string): string {
+  const root = getAppRootPath();
+  const segment = toPrettyBuildSegment(spec, core);
+  const cleanSearch = getCleanSearch();
+  const normalizedSection = normalizeSectionId(sectionId);
+  const hash = normalizedSection && normalizedSection !== 'skills' ? `#${normalizedSection}` : '';
+  return `${root}${segment}/${cleanSearch}${hash}`;
+}
+
 export interface ParsedRouteState {
   spec?: SpecId;
   core?: CoreId;
@@ -53,9 +113,9 @@ export interface ParsedRouteState {
 }
 
 /**
- * Разбирает URL-хэш и query-параметры для прямых ссылок на сборку:
- * - `#rs-111`, `#eo-333`, `#eo` (устаревшие `#rs-base` / `?core=base` переводятся на `111`)
- * - `#rs-111/rotations`
+ * Разбирает URL-путь, хэш и query-параметры для прямых ссылок на сборку:
+ * - `/LA-soulfist/sa-333/#raid-tips`, `/rs-222/#cores`, `/eo-333/`
+ * - `#rs-111`, `#eo-333`, `#sa-222/rotations` (устаревшие `#rs-base` / `?core=base` -> `111`)
  * - `#rotations` (возвращает `spec: undefined, core: undefined, section: 'rotations'`,
  *   чтобы переход по якорной ссылке НИКОГДА не сбрасывал выбранную сборку!)
  * - `?spec=eo&core=222`
@@ -78,6 +138,15 @@ export function parseUrlState(): ParsedRouteState {
       : undefined;
   let section: string | undefined;
 
+  const pathMatch = (window.location.pathname || '').match(PATH_BUILD_SEGMENT_RE);
+  if (pathMatch) {
+    const rawPathSpec = pathMatch[1].toLowerCase();
+    const pathSpec = rawPathSpec === 'sa' ? 'eo' : rawPathSpec;
+    const pathCore = pathMatch[2].toLowerCase();
+    if (isSpecId(pathSpec)) spec = pathSpec;
+    if (isCoreId(pathCore)) core = pathCore;
+  }
+
   const rawHash = window.location.hash.replace(/^#/, '').trim().toLowerCase();
   if (rawHash) {
     const [buildPart, sectionPart] = rawHash.split('/');
@@ -91,37 +160,58 @@ export function parseUrlState(): ParsedRouteState {
       } else if (matchedCore === 'base') {
         core = '111';
       }
-      if (sectionPart) section = sectionPart;
+      const parsedSection = normalizeSectionId(sectionPart);
+      if (parsedSection) section = parsedSection;
     } else if (isCoreId(buildPart)) {
       core = buildPart;
-      if (sectionPart) section = sectionPart;
+      const parsedSection = normalizeSectionId(sectionPart);
+      if (parsedSection) section = parsedSection;
     } else if (buildPart === 'base') {
       core = '111';
-      if (sectionPart) section = sectionPart;
+      const parsedSection = normalizeSectionId(sectionPart);
+      if (parsedSection) section = parsedSection;
     } else {
-      section = rawHash;
+      const parsedSection = normalizeSectionId(rawHash);
+      if (parsedSection) section = parsedSection;
     }
   }
 
   return { spec, core, section };
 }
 
-function buildHashString(spec: SpecId, core: CoreId, section?: string): string {
-  const base = `#${spec}-${core}`;
-  return section ? `${base}/${section}` : base;
-}
-
-function scrollElementIntoViewSafe(sectionId: string): void {
+/**
+ * Scrolls cleanly to a guide section accounting for the fixed 52px navbar + 8px breathing offset.
+ */
+export function scrollToSectionWithOffset(
+  sectionId: string,
+  options?: { instant?: boolean },
+): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  const el = document.getElementById(sectionId);
-  if (!el) return;
+
+  const cleanId = sectionId.replace(/^#/, '').trim().toLowerCase();
+  if (!cleanId) return;
+
   const reducedMotion =
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  el.scrollIntoView({
-    behavior: reducedMotion ? 'auto' : 'smooth',
-    block: 'start',
-  });
+  const behavior: ScrollBehavior = options?.instant
+    ? ('instant' as ScrollBehavior)
+    : reducedMotion
+      ? 'auto'
+      : 'smooth';
+
+  if (cleanId === 'overview') {
+    window.scrollTo({ top: 0, behavior });
+    return;
+  }
+
+  const target = document.getElementById(cleanId);
+  if (!target) return;
+
+  const header = document.querySelector('header');
+  const headerHeight = header ? header.getBoundingClientRect().height : 52;
+  const targetTop = Math.max(0, window.scrollY + target.getBoundingClientRect().top - headerHeight - 8);
+  window.scrollTo({ top: targetTop, behavior });
 }
 
 export interface GuideContextValue {
@@ -130,12 +220,16 @@ export interface GuideContextValue {
   buildId: `${SpecId}-${CoreId}`;
   evoT5: EvolutionT5Id;
   iconManifest: IconManifest | null;
+  /** Исходный раздел из URL при первой загрузке (`'skills'` по умолчанию) */
+  initialSection: GuideSectionId;
   setSpec: (spec: SpecId) => void;
   setCore: (core: CoreId) => void;
   setEvoT5: (variant: EvolutionT5Id) => void;
   selectBuild: (spec: SpecId, core: CoreId) => void;
-  /** Плавно переходит к разделу, сохраняя активные стойку и ядра в URL без сброса сборки */
+  /** Плавно переходит к разделу, сохраняя активные стойку и ядра в чистом URL без сброса сборки */
   navigateToSection: (sectionId: string) => void;
+  /** Синхронизирует адресную строку с видимым при прокрутке разделом (идемпотентный replaceState) */
+  syncVisibleSectionUrl: (sectionId: string) => void;
   /** Возвращает чисто русское официальное название термина */
   formatTerm: (name: LocalizedName) => string;
   /** Совместимость со старыми вызовами: в чисто русской версии всегда undefined */
@@ -148,6 +242,12 @@ const GuideContext = createContext<GuideContextValue | null>(null);
 
 export function GuideProvider({ children }: { children: ReactNode }) {
   const initialRoute = useMemo(() => parseUrlState(), []);
+  const initialSection: GuideSectionId = useMemo(
+    () => normalizeSectionId(initialRoute.section) ?? 'skills',
+    [initialRoute.section],
+  );
+  const hasExplicitInitialBuild =
+    initialRoute.spec !== undefined || initialRoute.core !== undefined;
 
   const [spec, setSpecState] = useState<SpecId>(initialRoute.spec ?? 'rs');
   const [core, setCoreState] = useState<CoreId>(initialRoute.core ?? '111');
@@ -156,7 +256,17 @@ export function GuideProvider({ children }: { children: ReactNode }) {
 
   const specRef = useRef<SpecId>(spec);
   const coreRef = useRef<CoreId>(core);
-  const lastSectionRef = useRef<string | undefined>(initialRoute.section);
+  const currentSectionRef = useRef<GuideSectionId>(initialSection);
+  const hasActivatedBuildUrlRef = useRef<boolean>(
+    hasExplicitInitialBuild || initialSection !== 'skills',
+  );
+  const lastReplaceTimeRef = useRef<number>(0);
+  const pendingReplaceTimerRef = useRef<number | null>(null);
+  const pendingUrlTargetRef = useRef<{
+    spec: SpecId;
+    core: CoreId;
+    section: GuideSectionId;
+  } | null>(null);
 
   useEffect(() => {
     specRef.current = spec;
@@ -165,6 +275,15 @@ export function GuideProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     coreRef.current = core;
   }, [core]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingReplaceTimerRef.current !== null) {
+        window.clearTimeout(pendingReplaceTimerRef.current);
+        pendingReplaceTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -182,39 +301,173 @@ export function GuideProvider({ children }: { children: ReactNode }) {
     document.documentElement.setAttribute('data-spec', spec);
   }, [spec]);
 
-  const syncUrlHash = useCallback(
-    (nextSpec: SpecId, nextCore: CoreId, explicitSection?: string) => {
+  const applyPrettyUrl = useCallback(
+    (nextSpec: SpecId, nextCore: CoreId, nextSection: GuideSectionId) => {
       if (typeof window === 'undefined') return;
-      const parsed = parseUrlState();
-      const sectionToKeep =
-        explicitSection !== undefined ? explicitSection : parsed.section;
-      const nextHash = buildHashString(nextSpec, nextCore, sectionToKeep);
-      const nextUrl = `${window.location.pathname}${window.location.search}${nextHash}`;
-      if (window.location.hash !== nextHash) {
-        window.history.replaceState(null, '', nextUrl);
+      const targetUrl = buildPrettyPathUrl(nextSpec, nextCore, nextSection);
+      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (currentUrl !== targetUrl) {
+        try {
+          window.history.replaceState(null, '', targetUrl);
+          lastReplaceTimeRef.current = performance.now();
+        } catch {
+          // Ignore restricted history API contexts
+        }
       }
-      lastSectionRef.current = sectionToKeep;
     },
     [],
   );
 
-  // На первом рендере нормализуем URL-хэш, сохраняя указанный раздел
+  const flushPrettyUrl = useCallback(
+    (nextSpec: SpecId, nextCore: CoreId, nextSection: GuideSectionId) => {
+      if (typeof window !== 'undefined' && pendingReplaceTimerRef.current !== null) {
+        window.clearTimeout(pendingReplaceTimerRef.current);
+        pendingReplaceTimerRef.current = null;
+      }
+      pendingUrlTargetRef.current = null;
+      hasActivatedBuildUrlRef.current = true;
+      currentSectionRef.current = nextSection;
+      applyPrettyUrl(nextSpec, nextCore, nextSection);
+    },
+    [applyPrettyUrl],
+  );
+
+  const syncVisibleSectionUrl = useCallback(
+    (sectionId: string) => {
+      if (typeof window === 'undefined') return;
+      const normalizedSection = normalizeSectionId(sectionId) ?? 'skills';
+      currentSectionRef.current = normalizedSection;
+
+      // Keep bare root URL (e.g. `/LA-soulfist/` or `/`) pristine until the user switches
+      // build, clicks a section link, or scrolls past the top `#skills` section.
+      const isActivated =
+        hasActivatedBuildUrlRef.current ||
+        normalizedSection !== 'skills' ||
+        hasBuildSegmentInPathname();
+
+      if (!isActivated) {
+        return;
+      }
+
+      hasActivatedBuildUrlRef.current = true;
+
+      const targetSpec = specRef.current;
+      const targetCore = coreRef.current;
+      const targetUrl = buildPrettyPathUrl(targetSpec, targetCore, normalizedSection);
+      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+
+      if (currentUrl === targetUrl) {
+        if (pendingReplaceTimerRef.current !== null) {
+          window.clearTimeout(pendingReplaceTimerRef.current);
+          pendingReplaceTimerRef.current = null;
+          pendingUrlTargetRef.current = null;
+        }
+        return;
+      }
+
+      const elapsed = performance.now() - lastReplaceTimeRef.current;
+      if (elapsed >= SCROLL_URL_THROTTLE_MS && pendingReplaceTimerRef.current === null) {
+        applyPrettyUrl(targetSpec, targetCore, normalizedSection);
+        return;
+      }
+
+      pendingUrlTargetRef.current = {
+        spec: targetSpec,
+        core: targetCore,
+        section: normalizedSection,
+      };
+
+      if (pendingReplaceTimerRef.current === null) {
+        const delay = Math.max(16, SCROLL_URL_THROTTLE_MS - elapsed);
+        pendingReplaceTimerRef.current = window.setTimeout(() => {
+          pendingReplaceTimerRef.current = null;
+          const pending = pendingUrlTargetRef.current;
+          pendingUrlTargetRef.current = null;
+          if (pending) {
+            applyPrettyUrl(pending.spec, pending.core, pending.section);
+          }
+        }, delay);
+      }
+    },
+    [applyPrettyUrl],
+  );
+
+  // На первом рендере нормализуем чистый URL сборки (оставляя голый корень нетронутым) и скроллим к разделу
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    syncUrlHash(specRef.current, coreRef.current, initialRoute.section);
-    if (initialRoute.section) {
-      const targetSection = initialRoute.section;
-      window.requestAnimationFrame(() => {
-        scrollElementIntoViewSafe(targetSection);
-      });
+
+    if (hasActivatedBuildUrlRef.current) {
+      flushPrettyUrl(specRef.current, coreRef.current, initialSection);
     }
+
+    if (initialSection !== 'skills') {
+      let cancelled = false;
+      let raf2 = 0;
+
+      const cancelAutoAlign = () => {
+        cancelled = true;
+      };
+
+      window.addEventListener('wheel', cancelAutoAlign, { passive: true, once: true });
+      window.addEventListener('touchstart', cancelAutoAlign, { passive: true, once: true });
+      window.addEventListener('pointerdown', cancelAutoAlign, { passive: true, once: true });
+      window.addEventListener('keydown', cancelAutoAlign, { passive: true, once: true });
+
+      const alignToInitialSection = () => {
+        if (cancelled) return;
+        scrollToSectionWithOffset(initialSection, { instant: true });
+      };
+
+      const raf1 = window.requestAnimationFrame(() => {
+        alignToInitialSection();
+        raf2 = window.requestAnimationFrame(() => {
+          alignToInitialSection();
+        });
+      });
+
+      if (document.fonts && typeof document.fonts.ready?.then === 'function') {
+        document.fonts.ready.then(() => {
+          if (cancelled) return;
+          const target = document.getElementById(initialSection);
+          if (!target) return;
+          const header = document.querySelector('header');
+          const headerHeight = header ? header.getBoundingClientRect().height : 52;
+          const drift = Math.abs(target.getBoundingClientRect().top - (headerHeight + 8));
+          if (drift > 24) {
+            alignToInitialSection();
+          }
+        });
+      }
+
+      const stopTimer = window.setTimeout(() => {
+        cancelled = true;
+      }, 1200);
+
+      return () => {
+        cancelled = true;
+        window.cancelAnimationFrame(raf1);
+        if (raf2) window.cancelAnimationFrame(raf2);
+        window.clearTimeout(stopTimer);
+        window.removeEventListener('wheel', cancelAutoAlign);
+        window.removeEventListener('touchstart', cancelAutoAlign);
+        window.removeEventListener('pointerdown', cancelAutoAlign);
+        window.removeEventListener('keydown', cancelAutoAlign);
+      };
+    }
+
+    return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    const handleHashChange = () => {
+    const handleRouteChange = () => {
       const parsed = parseUrlState();
       const hasExplicitBuild = parsed.spec !== undefined || parsed.core !== undefined;
+      const parsedSection = normalizeSectionId(parsed.section);
+
+      if (!hasExplicitBuild && !parsedSection) {
+        return;
+      }
 
       const nextSpec = parsed.spec ?? specRef.current;
       const nextCore = parsed.core ?? coreRef.current;
@@ -228,47 +481,42 @@ export function GuideProvider({ children }: { children: ReactNode }) {
         setCoreState(parsed.core);
       }
 
-      const prevSection = lastSectionRef.current;
-      const sectionChanged = Boolean(parsed.section && parsed.section !== prevSection);
-      lastSectionRef.current = parsed.section;
+      const prevSection = currentSectionRef.current;
+      const targetSection: GuideSectionId = parsedSection ?? currentSectionRef.current;
+      const sectionChanged = Boolean(parsedSection && parsedSection !== prevSection);
 
-      // Если пользователь перешёл по простому якорю `#rotations`, закрепляем текущую сборку в URL
-      if (!hasExplicitBuild && parsed.section) {
-        const normalizedHash = buildHashString(nextSpec, nextCore, parsed.section);
-        const normalizedUrl = `${window.location.pathname}${window.location.search}${normalizedHash}`;
-        if (window.location.hash !== normalizedHash) {
-          window.history.replaceState(null, '', normalizedUrl);
-        }
-        scrollElementIntoViewSafe(parsed.section);
-        return;
-      }
+      flushPrettyUrl(nextSpec, nextCore, targetSection);
 
       // Скроллим ТОЛЬКО если сменился раздел, но никогда при одной смене spec/core
-      if (parsed.section && sectionChanged) {
-        scrollElementIntoViewSafe(parsed.section);
+      if (parsedSection && sectionChanged) {
+        scrollToSectionWithOffset(parsedSection);
       }
     };
 
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
-  }, []);
+    window.addEventListener('hashchange', handleRouteChange);
+    window.addEventListener('popstate', handleRouteChange);
+    return () => {
+      window.removeEventListener('hashchange', handleRouteChange);
+      window.removeEventListener('popstate', handleRouteChange);
+    };
+  }, [flushPrettyUrl]);
 
   const setSpec = useCallback(
     (nextSpec: SpecId) => {
       specRef.current = nextSpec;
       setSpecState(nextSpec);
-      syncUrlHash(nextSpec, coreRef.current);
+      flushPrettyUrl(nextSpec, coreRef.current, currentSectionRef.current);
     },
-    [syncUrlHash],
+    [flushPrettyUrl],
   );
 
   const setCore = useCallback(
     (nextCore: CoreId) => {
       coreRef.current = nextCore;
       setCoreState(nextCore);
-      syncUrlHash(specRef.current, nextCore);
+      flushPrettyUrl(specRef.current, nextCore, currentSectionRef.current);
     },
-    [syncUrlHash],
+    [flushPrettyUrl],
   );
 
   const setEvoT5 = useCallback((variant: EvolutionT5Id) => {
@@ -281,19 +529,21 @@ export function GuideProvider({ children }: { children: ReactNode }) {
       coreRef.current = nextCore;
       setSpecState(nextSpec);
       setCoreState(nextCore);
-      syncUrlHash(nextSpec, nextCore);
+      flushPrettyUrl(nextSpec, nextCore, currentSectionRef.current);
     },
-    [syncUrlHash],
+    [flushPrettyUrl],
   );
 
   const navigateToSection = useCallback(
     (sectionId: string) => {
-      const cleanId = sectionId.replace(/^#/, '').trim();
-      if (!cleanId) return;
-      syncUrlHash(specRef.current, coreRef.current, cleanId);
-      scrollElementIntoViewSafe(cleanId);
+      const rawId = sectionId.replace(/^#/, '').trim().toLowerCase();
+      if (!rawId) return;
+      const normalizedSection: GuideSectionId =
+        rawId === 'overview' ? 'skills' : (normalizeSectionId(rawId) ?? 'skills');
+      flushPrettyUrl(specRef.current, coreRef.current, normalizedSection);
+      scrollToSectionWithOffset(rawId);
     },
-    [syncUrlHash],
+    [flushPrettyUrl],
   );
 
   const formatTerm = useCallback((name: LocalizedName): string => name.ru, []);
@@ -305,20 +555,14 @@ export function GuideProvider({ children }: { children: ReactNode }) {
 
   const getShareUrl = useCallback(
     (sectionId?: string): string => {
-      const shareSlug = `${spec === 'eo' ? 'sa' : spec}-${core}`;
-      const cleanSection = sectionId?.replace(/^#/, '').trim();
+      const shareSlug = toPrettyBuildSegment(spec, core);
+      const root = getAppRootPath();
+      const normalizedSection = normalizeSectionId(sectionId);
+      const hash = normalizedSection && normalizedSection !== 'skills' ? `#${normalizedSection}` : '';
       if (typeof window === 'undefined') {
-        return cleanSection ? `${shareSlug}/#${cleanSection}` : `${shareSlug}/`;
+        return `${root}${shareSlug}/${hash}`;
       }
-      const url = new URL(window.location.href);
-      const basePath = url.pathname
-        .replace(/\/index\.html$/i, '/')
-        .replace(/\/(?:rs|sa|eo)-(?:111|222|333)\/?$/i, '/');
-      const normalizedBase = basePath.endsWith('/') ? basePath : `${basePath}/`;
-      url.pathname = `${normalizedBase}${shareSlug}/`;
-      url.search = '';
-      url.hash = cleanSection ? `#${cleanSection}` : '';
-      return url.toString();
+      return `${window.location.origin}${root}${shareSlug}/${hash}`;
     },
     [spec, core],
   );
@@ -330,11 +574,13 @@ export function GuideProvider({ children }: { children: ReactNode }) {
       buildId: `${spec}-${core}`,
       evoT5,
       iconManifest,
+      initialSection,
       setSpec,
       setCore,
       setEvoT5,
       selectBuild,
       navigateToSection,
+      syncVisibleSectionUrl,
       formatTerm,
       getSecondaryTerm,
       getShareUrl,
@@ -344,11 +590,13 @@ export function GuideProvider({ children }: { children: ReactNode }) {
       core,
       evoT5,
       iconManifest,
+      initialSection,
       setSpec,
       setCore,
       setEvoT5,
       selectBuild,
       navigateToSection,
+      syncVisibleSectionUrl,
       formatTerm,
       getSecondaryTerm,
       getShareUrl,

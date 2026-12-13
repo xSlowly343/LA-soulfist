@@ -191,6 +191,11 @@ function normalizeSpaces(value: string): string {
   return value.replace(/[\u00A0\u202F]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+function getPathAndHash(pageUrl: string): string {
+  const parsed = new URL(pageUrl);
+  return `${parsed.pathname}${parsed.hash}`;
+}
+
 const EXPECTED_NAV_LABELS = ['Сборка', 'Ядра', 'Ротации', 'Рейды', 'Пантеон', 'Коды'] as const;
 
 const ALL_SIX_BUILDS = [
@@ -1127,17 +1132,19 @@ test.describe('Lost Ark RU Soulfist v6 Complete E2E, Scroll-Spy, T5 Switcher, Pa
       await revealAndLoadAllImages(spyRun.page);
 
       const assertNavSectionActive = async (label: string, sectionId: string) => {
+        const expectedPathAndHash =
+          sectionId === 'skills' ? '/sa-222/' : `/sa-222/#${sectionId}`;
         const headerNav = spyRun.page.locator('header nav');
         await headerNav.getByRole('link', { name: label, exact: true }).click();
 
-        // Immediate highlight + URL update
+        // Immediate highlight + clean pretty URL update
         await expect(
           headerNav.locator('a[aria-current="location"]'),
           `[#eo-222 click "${label}"] immediate active tab`,
         ).toHaveText([label]);
         await expect
-          .poll(() => new URL(spyRun.page.url()).hash)
-          .toBe(`#eo-222/${sectionId}`);
+          .poll(() => getPathAndHash(spyRun.page.url()))
+          .toBe(expectedPathAndHash);
 
         // Wait for smooth scroll to settle AND wait past the 850ms navLockRef window
         // (explicit timed check required to test the 850ms navLockRef expiry + unlocked computeActiveSection)
@@ -1159,10 +1166,10 @@ test.describe('Lost Ark RU Soulfist v6 Complete E2E, Scroll-Spy, T5 Switcher, Pa
         ).toHaveText([label]);
         await expect
           .poll(
-            () => new URL(spyRun.page.url()).hash,
-            `[#eo-222 settled "${label}"] URL hash must remain #eo-222/${sectionId}`,
+            () => getPathAndHash(spyRun.page.url()),
+            `[#eo-222 settled "${label}"] URL must remain ${expectedPathAndHash}`,
           )
-          .toBe(`#eo-222/${sectionId}`);
+          .toBe(expectedPathAndHash);
         await expect(spyRun.page.locator('html')).toHaveAttribute('data-spec', 'eo');
         await expect(spyRun.page.locator('#build-sheet-heading')).toContainText(
           'Путь Отрешения — 222',
@@ -1247,22 +1254,32 @@ test.describe('Lost Ark RU Soulfist v6 Complete E2E, Scroll-Spy, T5 Switcher, Pa
         await assertSectionPinnedAfterAction(anchorId, 'RS->SA', async () => {
           await navSpecGroup.getByRole('button', { name: /Путь Отрешения \(SA\)/ }).click();
           await expect(scrollRun.page.locator('html')).toHaveAttribute('data-spec', 'eo');
+          await expect
+            .poll(() => getPathAndHash(scrollRun.page.url()))
+            .toBe(`/sa-111/#${anchorId}`);
         });
         await assertSectionPinnedAfterAction(anchorId, '111->333', async () => {
           await navCoreGroup.getByRole('button', { name: 'Ядра 333' }).click();
-          await expect.poll(() => new URL(scrollRun.page.url()).hash).toMatch(/^#eo-333/);
+          await expect
+            .poll(() => getPathAndHash(scrollRun.page.url()))
+            .toBe(`/sa-333/#${anchorId}`);
         });
         await assertSectionPinnedAfterAction(anchorId, 'SA->RS', async () => {
           await navSpecGroup.getByRole('button', { name: /Воплощение Силы \(RS\)/ }).click();
           await expect(scrollRun.page.locator('html')).toHaveAttribute('data-spec', 'rs');
+          await expect
+            .poll(() => getPathAndHash(scrollRun.page.url()))
+            .toBe(`/rs-333/#${anchorId}`);
         });
         await assertSectionPinnedAfterAction(anchorId, '333->111', async () => {
           await navCoreGroup.getByRole('button', { name: 'Ядра 111' }).click();
-          await expect.poll(() => new URL(scrollRun.page.url()).hash).toMatch(/^#rs-111/);
+          await expect
+            .poll(() => getPathAndHash(scrollRun.page.url()))
+            .toBe(`/rs-111/#${anchorId}`);
         });
       }
 
-      // Navbar & Footer 6 section links preserve #eo-333
+      // Navbar & Footer 6 section links preserve /sa-333/
       await navSpecGroup.getByRole('button', { name: /Путь Отрешения \(SA\)/ }).click();
       await navCoreGroup.getByRole('button', { name: 'Ядра 333' }).click();
       await expect(scrollRun.page.locator('html')).toHaveAttribute('data-spec', 'eo');
@@ -1280,14 +1297,16 @@ test.describe('Lost Ark RU Soulfist v6 Complete E2E, Scroll-Spy, T5 Switcher, Pa
       ] as const;
 
       for (const link of footerLinks) {
+        const expectedFooterUrl =
+          link.sectionId === 'skills' ? '/sa-333/' : `/sa-333/#${link.sectionId}`;
         await scrollRun.page
           .locator('footer nav')
           .getByRole('link', { name: link.label, exact: true })
           .click();
         await expect(scrollRun.page.locator('html')).toHaveAttribute('data-spec', 'eo');
         await expect
-          .poll(() => new URL(scrollRun.page.url()).hash)
-          .toBe(`#eo-333/${link.sectionId}`);
+          .poll(() => getPathAndHash(scrollRun.page.url()))
+          .toBe(expectedFooterUrl);
         await expect(scrollRun.page.locator('#build-sheet-heading')).toContainText(
           'Путь Отрешения — 333',
         );
@@ -1298,24 +1317,28 @@ test.describe('Lost Ark RU Soulfist v6 Complete E2E, Scroll-Spy, T5 Switcher, Pa
       await scrollRun.context.close();
     }
 
-    // 4c. Legacy #rs-base / #eo-base redirects remain intact
+    // 4c. Legacy bookmarks (#rs-base, #eo-base, #eo-222, /eo-333/) normalize cleanly to pretty URLs
     for (const legacy of [
-      { hash: '#rs-base', expectedSpec: 'rs', expectedHash: '#rs-111' },
-      { hash: '#eo-base', expectedSpec: 'eo', expectedHash: '#eo-111' },
+      { route: '/#rs-base', expectedSpec: 'rs', expectedPathAndHash: '/rs-111/' },
+      { route: '/#eo-base', expectedSpec: 'eo', expectedPathAndHash: '/sa-111/' },
+      { route: '/#eo-222', expectedSpec: 'eo', expectedPathAndHash: '/sa-222/' },
+      { route: '/eo-333/', expectedSpec: 'eo', expectedPathAndHash: '/sa-333/' },
     ] as const) {
       const run = await openIsolatedContext(browser, { width: 1280, height: 800 });
       try {
-        await run.page.goto(`${BASE_URL}/${legacy.hash}`, { waitUntil: 'networkidle' });
+        await run.page.goto(`${BASE_URL}${legacy.route}`, { waitUntil: 'networkidle' });
         await waitForStableApp(run.page);
         await expect(run.page.locator('html')).toHaveAttribute('data-spec', legacy.expectedSpec);
-        await expect.poll(() => new URL(run.page.url()).hash).toBe(legacy.expectedHash);
-        run.collectors.assertClean(`legacy-${legacy.hash}`);
+        await expect
+          .poll(() => getPathAndHash(run.page.url()))
+          .toBe(legacy.expectedPathAndHash);
+        run.collectors.assertClean(`legacy-${legacy.route}`);
       } finally {
         await run.context.close();
       }
     }
 
-    // 4d. Mobile drawer check: all 6 nav links + interactive RS/SA & 111/222/333 preserve #eo-222
+    // 4d. Mobile drawer check: all 6 nav links + interactive RS/SA & 111/222/333 preserve /sa-222/
     const mob = await openIsolatedContext(browser, { width: 375, height: 812, hasTouch: true });
     try {
       await mob.page.goto(`${BASE_URL}/#rs-111`, { waitUntil: 'networkidle' });
@@ -1331,12 +1354,12 @@ test.describe('Lost Ark RU Soulfist v6 Complete E2E, Scroll-Spy, T5 Switcher, Pa
       await mobileNav.getByRole('button', { name: /Путь Отрешения \(SA\)/ }).click();
       await mobileNav.getByRole('button', { name: 'Ядра 222' }).click();
       await expect(mob.page.locator('html')).toHaveAttribute('data-spec', 'eo');
-      await expect.poll(() => new URL(mob.page.url()).hash).toBe('#eo-222');
+      await expect.poll(() => getPathAndHash(mob.page.url())).toBe('/sa-222/');
 
       await mobileNav.getByRole('link', { name: 'Пантеон', exact: true }).click();
       await expect(mobileNav).toBeHidden();
       await expect(mob.page.locator('html')).toHaveAttribute('data-spec', 'eo');
-      await expect.poll(() => new URL(mob.page.url()).hash).toBe('#eo-222/pantheon-chaos');
+      await expect.poll(() => getPathAndHash(mob.page.url())).toBe('/sa-222/#pantheon-chaos');
 
       mob.collectors.assertClean('mobile-drawer');
     } finally {
@@ -2417,7 +2440,7 @@ test.describe('Lost Ark RU Soulfist v6 Complete E2E, Scroll-Spy, T5 Switcher, Pa
       {
         route: '/sa-333/',
         expectedSpec: 'eo',
-        expectedHash: '#eo-333',
+        expectedPathAndHash: '/sa-333/',
         expectedHeading: 'Путь Отрешения — 333',
         expectedCoreText: 'Точка равновесия',
         expectedSharePath: '/sa-333/',
@@ -2425,7 +2448,7 @@ test.describe('Lost Ark RU Soulfist v6 Complete E2E, Scroll-Spy, T5 Switcher, Pa
       {
         route: '/rs-222/',
         expectedSpec: 'rs',
-        expectedHash: '#rs-222',
+        expectedPathAndHash: '/rs-222/',
         expectedHeading: 'Воплощение Силы — 222',
         expectedCoreText: 'Излучение ки',
         expectedSharePath: '/rs-222/',
@@ -2433,7 +2456,7 @@ test.describe('Lost Ark RU Soulfist v6 Complete E2E, Scroll-Spy, T5 Switcher, Pa
       {
         route: '/sa-111/#rotations',
         expectedSpec: 'eo',
-        expectedHash: '#eo-111/rotations',
+        expectedPathAndHash: '/sa-111/#rotations',
         expectedHeading: 'Путь Отрешения — 111',
         expectedCoreText: 'Величие пустоты',
         expectedSharePath: '/sa-111/',
@@ -2441,7 +2464,7 @@ test.describe('Lost Ark RU Soulfist v6 Complete E2E, Scroll-Spy, T5 Switcher, Pa
       {
         route: '/eo-222/',
         expectedSpec: 'eo',
-        expectedHash: '#eo-222',
+        expectedPathAndHash: '/sa-222/',
         expectedHeading: 'Путь Отрешения — 222',
         expectedCoreText: 'Сокровище отрёкшихся',
         expectedSharePath: '/sa-222/',
@@ -2459,7 +2482,7 @@ test.describe('Lost Ark RU Soulfist v6 Complete E2E, Scroll-Spy, T5 Switcher, Pa
         await waitForStableApp(page);
 
         await expect(page.locator('html')).toHaveAttribute('data-spec', rc.expectedSpec);
-        await expect.poll(() => new URL(page.url()).hash).toBe(rc.expectedHash);
+        await expect.poll(() => getPathAndHash(page.url())).toBe(rc.expectedPathAndHash);
         await expect(page.locator('#build-sheet-heading')).toContainText(rc.expectedHeading);
         await expect(page.locator('#ark-grid')).toContainText(rc.expectedCoreText);
 
@@ -2477,6 +2500,238 @@ test.describe('Lost Ark RU Soulfist v6 Complete E2E, Scroll-Spy, T5 Switcher, Pa
         collectors.assertClean(`v7-redirect-${rc.route}`);
       } finally {
         await context.close();
+      }
+    }
+  });
+
+  test('11. v9 Clean Per-Build URL, Scroll-Synced Address Bar, Zero-404 Assets After Pathname Change & F5 Reload Integrity', async ({
+    browser,
+  }) => {
+    // 11a. Pristine root `/` on open -> scroll down to `#raid-tips` updates URL to `/rs-111/#raid-tips` -> scroll back to top cleans to `/rs-111/`
+    // 11b. Switch to SA 333 while scrolled on `#raid-tips` -> URL `/sa-333/#raid-tips` WITHOUT scroll jump & 0 broken images / 0 HTTP 404s
+    // 11c. F5 reload (`page.reload()`) at `/sa-333/#raid-tips` cleanly lands back on SA 333 scrolled to `#raid-tips` with `Рейды` highlighted & 0 errors
+    const { context, page, collectors } = await openIsolatedContext(browser, {
+      width: 1280,
+      height: 800,
+    });
+
+    try {
+      await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
+      await waitForStableApp(page);
+
+      // Bare root stays pristine `/` before user scrolls or switches builds
+      expect(getPathAndHash(page.url()), 'Bare root URL must remain clean `/` at top').toBe('/');
+      const initialHistoryLen = await page.evaluate(() => window.history.length);
+
+      // Scroll down to `#cores`, then `#raid-tips` -> address bar auto-syncs without polluting history
+      await page.evaluate(() => {
+        const el = document.getElementById('cores');
+        if (el) {
+          window.scrollTo({
+            top: el.getBoundingClientRect().top + window.scrollY - 60,
+            behavior: 'instant' as ScrollBehavior,
+          });
+        }
+      });
+      await expect.poll(() => getPathAndHash(page.url())).toBe('/rs-111/#cores');
+      await expect(page.locator('header nav a[aria-current="location"]')).toHaveText(['Ядра']);
+
+      await page.evaluate(() => {
+        const el = document.getElementById('raid-tips');
+        if (el) {
+          window.scrollTo({
+            top: el.getBoundingClientRect().top + window.scrollY - 60,
+            behavior: 'instant' as ScrollBehavior,
+          });
+        }
+      });
+      await expect.poll(() => getPathAndHash(page.url())).toBe('/rs-111/#raid-tips');
+      await expect(page.locator('header nav a[aria-current="location"]')).toHaveText(['Рейды']);
+
+      // Scroll back to top -> hash `#skills` is omitted, address bar cleans to `/rs-111/`
+      await page.evaluate(() => {
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      });
+      await expect.poll(() => getPathAndHash(page.url())).toBe('/rs-111/');
+      await expect(page.locator('header nav a[aria-current="location"]')).toHaveText(['Сборка']);
+
+      const historyLenAfterScrolling = await page.evaluate(() => window.history.length);
+      expect(
+        historyLenAfterScrolling,
+        'Scroll-synced URL updates must use replaceState and never pollute Back history',
+      ).toBe(initialHistoryLen);
+
+      // 11b. Scroll to `#raid-tips`, then switch SA + 333 -> URL becomes `/sa-333/#raid-tips` WITHOUT scrolling away & 0 broken images / 0 HTTP 404s
+      await page.evaluate(() => {
+        const el = document.getElementById('raid-tips');
+        if (el) {
+          window.scrollTo({
+            top: el.getBoundingClientRect().top + window.scrollY - 60,
+            behavior: 'instant' as ScrollBehavior,
+          });
+        }
+      });
+      await expect.poll(() => getPathAndHash(page.url())).toBe('/rs-111/#raid-tips');
+
+      const beforeSwitch = await page.evaluate(() => ({
+        top: document.getElementById('raid-tips')?.getBoundingClientRect().top ?? 0,
+        scrollY: window.scrollY,
+      }));
+
+      const navSpecGroup = page.locator('header').getByRole('group', {
+        name: 'Выбор стойки Ки-мастера',
+      });
+      const navCoreGroup = page.locator('header').getByRole('group', {
+        name: 'Выбор ядер Порядка',
+      });
+
+      await navSpecGroup.getByRole('button', { name: /Путь Отрешения \(SA\)/ }).click();
+      await expect(page.locator('html')).toHaveAttribute('data-spec', 'eo');
+      await expect.poll(() => getPathAndHash(page.url())).toBe('/sa-111/#raid-tips');
+
+      await navCoreGroup.getByRole('button', { name: 'Ядра 333' }).click();
+      await expect.poll(() => getPathAndHash(page.url())).toBe('/sa-333/#raid-tips');
+      await expect(page.locator('#build-sheet-heading')).toContainText('Путь Отрешения — 333');
+
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+
+      const afterSwitch = await page.evaluate(() => ({
+        top: document.getElementById('raid-tips')?.getBoundingClientRect().top ?? 0,
+        scrollY: window.scrollY,
+      }));
+      expect(afterSwitch.scrollY, 'Switching SA + 333 must not jump back to top').toBeGreaterThan(200);
+      expect(
+        Math.abs(afterSwitch.top - beforeSwitch.top),
+        `Switching SA + 333 on #raid-tips drifted |topDelta|=${Math.abs(afterSwitch.top - beforeSwitch.top).toFixed(1)}px > 12px`,
+      ).toBeLessThanOrEqual(12);
+
+      // Force-decode EVERY image across the entire document after pathname changed to `/sa-333/`
+      const assetCheckAfterPathChange = await page.evaluate(async () => {
+        for (const img of Array.from(document.images)) {
+          if (img.loading === 'lazy') img.loading = 'eager';
+        }
+        await Promise.all(
+          Array.from(document.images).map((img) => {
+            if (img.complete) return Promise.resolve();
+            return new Promise<void>((resolve) => {
+              const done = () => resolve();
+              img.addEventListener('load', done, { once: true });
+              img.addEventListener('error', done, { once: true });
+              window.setTimeout(done, 5000);
+            });
+          }),
+        );
+        const imgs = Array.from(document.images);
+        const broken = imgs
+          .filter((img) => !img.complete || img.naturalWidth === 0)
+          .map((img) => img.getAttribute('src') || img.src);
+        const badRelativePaths = imgs
+          .map((img) => img.getAttribute('src') || '')
+          .filter((src) => /\/(?:rs|sa|eo)-(?:111|222|333)\//.test(src) || src.startsWith('./'));
+        return { total: imgs.length, broken, badRelativePaths };
+      });
+
+      expect(assetCheckAfterPathChange.total).toBeGreaterThan(30);
+      expect(
+        assetCheckAfterPathChange.broken,
+        'Zero broken images after pathname switched to /sa-333/',
+      ).toEqual([]);
+      expect(
+        assetCheckAfterPathChange.badRelativePaths,
+        'All image src attributes must anchor to SPA root (never relative ./ or /sa-333/...)',
+      ).toEqual([]);
+
+      // 11c. F5 reload (`page.reload()`) while at `/sa-333/#raid-tips`!
+      await page.reload({ waitUntil: 'networkidle' });
+      await waitForStableApp(page);
+
+      await expect(page.locator('html')).toHaveAttribute('data-spec', 'eo');
+      await expect(page.locator('#build-sheet-heading')).toContainText('Путь Отрешения — 333');
+      await expect.poll(() => getPathAndHash(page.url())).toBe('/sa-333/#raid-tips');
+      await expect(page.locator('header nav a[aria-current="location"]')).toHaveText(['Рейды']);
+
+      await waitForScrollSettle(page);
+      const reloadPos = await page.evaluate(() => ({
+        scrollY: window.scrollY,
+        raidTipsTop: Math.round(document.getElementById('raid-tips')?.getBoundingClientRect().top ?? -1),
+      }));
+      expect(reloadPos.scrollY, 'Reload at /sa-333/#raid-tips must land scrolled at #raid-tips').toBeGreaterThan(200);
+      expect(
+        reloadPos.raidTipsTop,
+        `#raid-tips top (${reloadPos.raidTipsTop}px) should frame cleanly below 52px navbar`,
+      ).toBeGreaterThanOrEqual(20);
+      expect(
+        reloadPos.raidTipsTop,
+        `#raid-tips top (${reloadPos.raidTipsTop}px) should stay <= 140px`,
+      ).toBeLessThanOrEqual(140);
+
+      // Even after the 900ms initial nav lock expires, unlocked scroll-spy must keep `Рейды` & `/sa-333/#raid-tips`
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            window.setTimeout(() => {
+              window.dispatchEvent(new Event('scroll'));
+              requestAnimationFrame(() => resolve());
+            }, 950);
+          }),
+      );
+      await expect(page.locator('header nav a[aria-current="location"]')).toHaveText(['Рейды']);
+      await expect.poll(() => getPathAndHash(page.url())).toBe('/sa-333/#raid-tips');
+
+      const brokenAfterReload = await page.evaluate(async () => {
+        for (const img of Array.from(document.images)) {
+          if (img.loading === 'lazy') img.loading = 'eager';
+        }
+        await Promise.all(
+          Array.from(document.images).map((img) => {
+            if (img.complete) return Promise.resolve();
+            return new Promise<void>((resolve) => {
+              const done = () => resolve();
+              img.addEventListener('load', done, { once: true });
+              img.addEventListener('error', done, { once: true });
+              window.setTimeout(done, 5000);
+            });
+          }),
+        );
+        return Array.from(document.images)
+          .filter((img) => !img.complete || img.naturalWidth === 0)
+          .map((img) => img.getAttribute('src') || img.src);
+      });
+      expect(brokenAfterReload, 'Zero broken images after F5 reload on /sa-333/#raid-tips').toEqual([]);
+
+      collectors.assertClean('v9-scroll-sync-and-reload');
+    } finally {
+      await context.close();
+    }
+
+    // 11d. Edge cases on static redirect pages: bare `#`, duplicate `#eo-333`, and direct `/sa-222/#raid-tips`
+    for (const edge of [
+      { route: '/rs-111/#', expectedSpec: 'rs', expectedUrl: '/rs-111/', expectedNav: 'Сборка' },
+      { route: '/sa-333/#eo-333', expectedSpec: 'eo', expectedUrl: '/sa-333/', expectedNav: 'Сборка' },
+      {
+        route: '/sa-222/#raid-tips',
+        expectedSpec: 'eo',
+        expectedUrl: '/sa-222/#raid-tips',
+        expectedNav: 'Рейды',
+      },
+    ] as const) {
+      const run = await openIsolatedContext(browser, { width: 1280, height: 800 });
+      try {
+        await run.page.goto(`${BASE_URL}${edge.route}`, { waitUntil: 'networkidle' });
+        await waitForStableApp(run.page);
+        await expect(run.page.locator('html')).toHaveAttribute('data-spec', edge.expectedSpec);
+        await expect.poll(() => getPathAndHash(run.page.url())).toBe(edge.expectedUrl);
+        await expect(run.page.locator('header nav a[aria-current="location"]')).toHaveText([
+          edge.expectedNav,
+        ]);
+        run.collectors.assertClean(`v9-edge-${edge.route}`);
+      } finally {
+        await run.context.close();
       }
     }
   });

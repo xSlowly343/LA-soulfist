@@ -151,9 +151,9 @@ function captureAnchorSnapshot(eventTarget?: EventTarget | null): ScrollAnchorSn
 }
 
 export default function App() {
-  const { spec, core, evoT5, setEvoT5 } = useGuide();
+  const { spec, core, evoT5, setEvoT5, initialSection, syncVisibleSectionUrl } = useGuide();
   const [glossaryOpen, setGlossaryOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState<string>('skills');
+  const [activeSection, setActiveSection] = useState<string>(initialSection);
   const [copiedCodeId, setCopiedCodeId] = useState<string | null>(null);
 
   const rsProfile = useMemo(() => getSpecProfile('rs'), []);
@@ -192,7 +192,14 @@ export default function App() {
   const activeViewKey = `${activeBuild.id}:${evoT5}`;
   const prevViewKeyRef = useRef<string>(activeViewKey);
   const scrollAnchorRef = useRef<ScrollAnchorSnapshot | null>(null);
-  const navLockRef = useRef<{ id: string; until: number } | null>(null);
+  const navLockRef = useRef<{ id: string; until: number } | null>(
+    initialSection !== 'skills'
+      ? {
+          id: initialSection,
+          until: typeof performance !== 'undefined' ? performance.now() + 900 : 0,
+        }
+      : null,
+  );
   const copyCodeTimerRef = useRef<number | null>(null);
 
   const isBuildCodeCopied = Boolean(activeBuildCode && copiedCodeId === activeBuildCode.id);
@@ -325,6 +332,11 @@ export default function App() {
   useEffect(() => {
     document.title = `Ки-мастер (${specProfile.name.ru}, ядра ${core}) — руководство`;
   }, [specProfile.name.ru, core]);
+
+  // Keep browser address bar synchronized with visible section hash & active build route
+  useEffect(() => {
+    syncVisibleSectionUrl(activeSection);
+  }, [activeSection, syncVisibleSectionUrl]);
 
   // Deterministic scroll-spy across all 6 guide sections (zero bottom-of-page false highlights)
   useEffect(() => {
