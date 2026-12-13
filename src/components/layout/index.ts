@@ -1,5 +1,12 @@
 export { GameIcon, type GameIconProps } from './GameIcon';
-export { Navbar, NAV_SECTIONS, type NavbarProps, type NavSectionItem } from './Navbar';
+export {
+  Navbar,
+  NAV_SECTIONS,
+  NAVBAR_HEIGHT_PX,
+  scrollToGuideSection,
+  type NavbarProps,
+  type NavSectionItem,
+} from './Navbar';
 export { HeroBanner, type HeroBannerProps } from './HeroBanner';
 export { GlossaryModal, type GlossaryModalProps } from './GlossaryModal';
 export { Footer, type FooterProps } from './Footer';

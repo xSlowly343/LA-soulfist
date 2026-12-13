@@ -21,10 +21,10 @@ export function RevealSection({
 }: RevealSectionProps) {
   return (
     <motion.div
-      initial={preserveSticky ? { opacity: 0.01 } : { opacity: 0.01, y: 12 }}
+      initial={preserveSticky ? { opacity: 0.96 } : { opacity: 0.96, y: 8 }}
       whileInView={preserveSticky ? { opacity: 1 } : { opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 'some' }}
-      transition={{ duration: 0.42, ease: EASE_ANIKKA }}
+      transition={{ duration: 0.32, ease: EASE_ANIKKA }}
       className={className}
     >
       {children}

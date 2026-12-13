@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -9,15 +9,78 @@ import {
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
-import type { CoreId, RaidTip, RaidTipCategory, SpecId } from '@/types/soulfist';
+import { GameIcon } from '@/components/layout/GameIcon';
+import type {
+  CoreId,
+  RaidTip,
+  RaidTipCategory,
+  SkillEntry,
+  SpecId,
+} from '@/types/soulfist';
 
 export interface RaidTipsSectionProps {
   tips: RaidTip[];
   spec: SpecId;
   core: CoreId;
+  skills?: SkillEntry[];
 }
 
 type TipFilterId = 'all' | RaidTipCategory;
+
+const SKILL_TOKEN_REGEX = /(\{\{skill:[a-z0-9-]+\}\})/g;
+const SKILL_TOKEN_MATCH = /^\{\{skill:([a-z0-9-]+)\}\}$/;
+
+/**
+ * Полный словарь русских названий умений Ки-мастера для всех ключей `skills`
+ * из `public/icons/manifest.json` (резерв, если умение не входит в текущую раскладку).
+ */
+const SOULFIST_SKILL_RU_NAMES: Record<string, string> = {
+  'bolting-crash': 'Нокаутирующий прием',
+  'celestial-palm': 'Божественная длань',
+  'celestial-spiral-palm': 'Алая хризантема',
+  'class-soulfist': 'Ки-мастер',
+  'crippling-barrier': 'Волна увечий',
+  'deadly-finger': 'Смертоносные пальцы',
+  'decimation-ray': 'Луч истребления',
+  'end-hype': 'Досрочная отмена Силы',
+  'energy-blast': 'Сметающая волна',
+  'energy-bullet': 'Тройная вспышка',
+  'energy-release': 'Всплеск энергии',
+  'falling-sun': 'Творец звезд',
+  'flash-step': 'Мерцающий шаг',
+  'force-orb': 'Нить смерти',
+  'heavenly-spiral-palm': 'Алая хризантема',
+  'heavenly-squash': 'Длань судьбы',
+  hype: '3-я ступень Силы',
+  'hype-1': '1-я ступень Силы',
+  'hype-2': '2-я ступень Силы',
+  'hype-3': '3-я ступень Силы',
+  'hype-cancel': 'Досрочная отмена Силы',
+  'hype-level-1': '1-я ступень Силы',
+  'hype-level-2': '2-я ступень Силы',
+  'hype-level-3': '3-я ступень Силы',
+  'illusion-strike': 'Пламенный танец',
+  'lightning-palm': 'Грозовые раскаты',
+  'magnetic-palm': 'Удар ки',
+  'merciless-pummel': 'Дыхание смерти',
+  'nebulous-step': 'Танец тени',
+  'palm-burst': 'Взрывная волна',
+  'pulverizing-palm': 'Взмах богомола',
+  'rule-the-world': 'Сметающие потоки',
+  shadowbreaker: 'Запретное святилище',
+  'sky-slash': 'Удар сокола',
+  'skysplitting-fist': 'Спирали Силы',
+  soulfist: 'Ки-мастер',
+  'spirit-bomb': 'Абсолютная Сила',
+  'supernova-purgation-ray': 'Луч очищения',
+  'supreme-godfist': 'Шаг отступника',
+  'supreme-palm': 'Касание отступника',
+  'supreme-technique': 'Венец отступника',
+  'tempest-blast': 'Кармическая буря',
+  'venomous-fist': 'Призрачный удар',
+  'world-decimation': 'Абсолютная Сила',
+  'yin-yang-palm': 'Печать Двух Начал',
+};
 
 const TIP_CATEGORIES: readonly { id: TipFilterId; label: string }[] = [
   { id: 'all', label: 'Все' },
@@ -57,8 +120,94 @@ const SEVERITY_META: Record<
   },
 };
 
-export function RaidTipsSection({ tips, spec, core }: RaidTipsSectionProps) {
+interface InlineSkillChipProps {
+  slug: string;
+  ruName: string;
+  size: 20 | 22;
+}
+
+function InlineSkillChip({ slug, ruName, size }: InlineSkillChipProps) {
+  const iconSize = size - 2;
+  return (
+    <span
+      tabIndex={0}
+      role="img"
+      aria-label={ruName}
+      title={ruName}
+      className="group/skill relative mx-0.5 inline-flex align-middle items-center justify-center rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-elevated)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--accent-border-strong)] focus-visible:border-[var(--accent-border-strong)]"
+      style={{ width: size, height: size }}
+    >
+      <GameIcon
+        iconKey={slug}
+        category="skills"
+        label={ruName}
+        size={iconSize}
+        rounded="xs"
+        borderless
+        decorative
+      />
+      <span
+        role="tooltip"
+        aria-hidden="true"
+        className="pointer-events-none invisible absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 translate-y-0.5 whitespace-nowrap rounded-[var(--radius-xs)] border border-[var(--color-rule)] bg-[var(--color-paper-3)] px-2 py-0.5 font-sans text-[11px] font-medium leading-4 text-[var(--color-ink)] opacity-0 transition-[opacity,transform] duration-[var(--dur-micro)] group-hover/skill:visible group-hover/skill:translate-y-0 group-hover/skill:opacity-100 group-focus-visible/skill:visible group-focus-visible/skill:translate-y-0 group-focus-visible/skill:opacity-100"
+        style={{ zIndex: 'var(--z-tooltip)' }}
+      >
+        {ruName}
+      </span>
+    </span>
+  );
+}
+
+interface RichSkillTextProps {
+  text: string;
+  skillNames: ReadonlyMap<string, string>;
+  iconSize?: 20 | 22;
+}
+
+function RichSkillText({ text, skillNames, iconSize = 20 }: RichSkillTextProps) {
+  if (!text.includes('{{skill:')) {
+    return <>{text}</>;
+  }
+
+  const parts = text.split(SKILL_TOKEN_REGEX);
+  return (
+    <>
+      {parts.map((part, idx) => {
+        const match = SKILL_TOKEN_MATCH.exec(part);
+        if (!match) {
+          return <Fragment key={`txt-${idx}`}>{part}</Fragment>;
+        }
+        const slug = match[1];
+        const ruName =
+          skillNames.get(slug) ?? SOULFIST_SKILL_RU_NAMES[slug] ?? 'Умение Ки-мастера';
+        return (
+          <InlineSkillChip
+            key={`sk-${slug}-${idx}`}
+            slug={slug}
+            ruName={ruName}
+            size={iconSize}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+export function RaidTipsSection({ tips, spec, core, skills }: RaidTipsSectionProps) {
   const [activeCategory, setActiveCategory] = useState<TipFilterId>('all');
+
+  const skillNames = useMemo(() => {
+    const map = new Map<string, string>(Object.entries(SOULFIST_SKILL_RU_NAMES));
+    if (skills) {
+      for (const skill of skills) {
+        map.set(skill.id, skill.name.ru);
+        if (skill.iconKey) {
+          map.set(skill.iconKey, skill.name.ru);
+        }
+      }
+    }
+    return map;
+  }, [skills]);
 
   const counts = useMemo(() => {
     const map: Record<TipFilterId, number> = {
@@ -89,7 +238,7 @@ export function RaidTipsSection({ tips, spec, core }: RaidTipsSectionProps) {
     <section
       id="raid-tips"
       aria-labelledby="raid-tips-heading"
-      className="mx-auto max-w-[1360px] px-4 pt-6 pb-10 sm:px-6 sm:pt-8 sm:pb-12"
+      className="mx-auto max-w-[1360px] scroll-mt-[64px] px-4 pt-6 pb-10 sm:px-6 sm:pt-8 sm:pb-12 2xl:max-w-[1520px]"
     >
       <div className="anikka-divider mb-6" aria-hidden="true" />
 
@@ -200,22 +349,24 @@ export function RaidTipsSection({ tips, spec, core }: RaidTipsSectionProps) {
                   </div>
 
                   <h3 className="font-display-anikka text-lg font-semibold leading-snug text-[var(--color-ink)] sm:text-xl">
-                    {tip.title}
+                    <RichSkillText text={tip.title} skillNames={skillNames} iconSize={22} />
                   </h3>
 
                   <p className="mt-1 text-sm leading-relaxed text-[var(--color-ink-2)]">
-                    {tip.summary}
+                    <RichSkillText text={tip.summary} skillNames={skillNames} iconSize={20} />
                   </p>
 
                   {tip.details.length > 0 && (
-                    <ul className="mt-2 space-y-1 text-xs leading-relaxed text-[var(--color-ink-2)]">
-                      {tip.details.map((line) => (
-                        <li key={line} className="flex items-start gap-1.5">
+                    <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-[var(--color-ink-2)]">
+                      {tip.details.map((line, index) => (
+                        <li key={`${tip.id}-detail-${index}`} className="flex items-start gap-1.5">
                           <ChevronRight
                             className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-muted)]"
                             aria-hidden="true"
                           />
-                          <span>{line}</span>
+                          <span>
+                            <RichSkillText text={line} skillNames={skillNames} iconSize={20} />
+                          </span>
                         </li>
                       ))}
                     </ul>
@@ -234,7 +385,7 @@ export function RaidTipsSection({ tips, spec, core }: RaidTipsSectionProps) {
                           <span className="font-semibold text-[var(--status-success)]">
                             Делать:{' '}
                           </span>
-                          {tip.doAction}
+                          <RichSkillText text={tip.doAction} skillNames={skillNames} iconSize={20} />
                         </p>
                       </div>
                     )}
@@ -249,7 +400,11 @@ export function RaidTipsSection({ tips, spec, core }: RaidTipsSectionProps) {
                           <span className="font-semibold text-[var(--status-danger)]">
                             Не делать:{' '}
                           </span>
-                          {tip.dontAction}
+                          <RichSkillText
+                            text={tip.dontAction}
+                            skillNames={skillNames}
+                            iconSize={20}
+                          />
                         </p>
                       </div>
                     )}

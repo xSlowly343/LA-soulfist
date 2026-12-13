@@ -31,6 +31,12 @@ const VARIANT_ACCENT_VAR: Record<ArkIconVariant, string> = {
   generic: 'var(--color-accent)',
 };
 
+const ANCIENT_CORE_KEY_RE = /^(?:ark\/)?(?:order|chaos)-(?:sun|moon|star)(?:-core)?$/i;
+
+function isAncientCoreIcon(iconKey?: string): boolean {
+  return Boolean(iconKey && ANCIENT_CORE_KEY_RE.test(iconKey));
+}
+
 function renderGeometricEmblem(variant: ArkIconVariant, strokeColor: string) {
   const glyphClass = 'h-[66%] w-[66%]';
   switch (variant) {
@@ -129,8 +135,8 @@ function renderGeometricEmblem(variant: ArkIconVariant, strokeColor: string) {
 }
 
 /**
- * Отрисовывает локальную иконку Системы или Созвездий А.Р.К. из `public/icons/manifest.json`
- * с геометрическим векторным резервом в стиле тёмного Аньшу.
+ * Отрисовывает локальную иконку Системы или Созвездий А.Р.К. из `public/icons/manifest.json`.
+ * Для Древних ядер Порядка и Хаоса сохраняет оригинальное светло-золотое обрамление без тёмного фильтра.
  */
 export function ArkIcon({
   iconKey,
@@ -148,19 +154,46 @@ export function ArkIcon({
   }, [resolvedUrl]);
 
   const accentVar = VARIANT_ACCENT_VAR[variant];
-  const radiusClass = size <= 28 ? 'rounded-[var(--radius-xs)]' : 'rounded-[var(--radius-sm)]';
-  const frameStyle = {
-    width: `${size}px`,
-    height: `${size}px`,
-    backgroundColor: `color-mix(in oklch, ${accentVar} 12%, var(--color-paper-3))`,
-    borderColor: `color-mix(in oklch, ${accentVar} 38%, var(--color-rule))`,
-  };
+  const ancientCore = isAncientCoreIcon(iconKey);
+  const radiusClass = ancientCore
+    ? 'rounded-md'
+    : size <= 28
+      ? 'rounded-[var(--radius-xs)]'
+      : 'rounded-[var(--radius-sm)]';
 
   if (resolvedUrl && !hasError) {
+    if (ancientCore) {
+      return (
+        <span
+          className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-[var(--border-default)] ${className}`}
+          style={{
+            width: `${size}px`,
+            height: `${size}px`,
+          }}
+          aria-hidden="true"
+        >
+          <img
+            src={resolvedUrl}
+            alt=""
+            width={size}
+            height={size}
+            decoding="async"
+            onError={() => setHasError(true)}
+            className="block h-full w-full object-cover"
+          />
+        </span>
+      );
+    }
+
     return (
       <span
         className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden border ${radiusClass} ${className}`}
-        style={frameStyle}
+        style={{
+          width: `${size}px`,
+          height: `${size}px`,
+          backgroundColor: 'var(--color-paper-3)',
+          borderColor: `color-mix(in oklch, ${accentVar} 40%, var(--color-rule))`,
+        }}
         aria-hidden="true"
       >
         <img
@@ -168,10 +201,9 @@ export function ArkIcon({
           alt=""
           width={size}
           height={size}
-          loading="lazy"
           decoding="async"
           onError={() => setHasError(true)}
-          className="h-full w-full object-cover"
+          className="block h-full w-full object-cover"
         />
       </span>
     );
@@ -183,7 +215,12 @@ export function ArkIcon({
   return (
     <span
       className={`relative inline-flex shrink-0 items-center justify-center border ${radiusClass} ${className}`}
-      style={frameStyle}
+      style={{
+        width: `${size}px`,
+        height: `${size}px`,
+        backgroundColor: `color-mix(in oklch, ${accentVar} 12%, var(--color-paper-3))`,
+        borderColor: `color-mix(in oklch, ${accentVar} 38%, var(--color-rule))`,
+      }}
       aria-hidden="true"
     >
       {emblem ?? (

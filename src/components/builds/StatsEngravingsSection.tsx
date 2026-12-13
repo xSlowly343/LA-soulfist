@@ -13,14 +13,14 @@ const EASE_ANIKKA = [0.16, 1, 0.3, 1] as const;
 
 const COMPACT_RELIC_VALUE_MAP: Record<string, string> = {
   grudge: '+21%',
-  'keen-blunt-weapon': '+52% крит',
-  adrenaline: '+20% крит',
+  'keen-blunt-weapon': '+52% КУ',
+  adrenaline: '+20% КШ',
   'cursed-doll': '+17%',
   'mass-increase': '+19%',
   'raid-captain': '+19,2%',
   'hit-master': '+17%',
   'stabilized-status': '+17%',
-  'precise-dagger': '+21% крит',
+  'precise-dagger': '+21% КШ',
 };
 
 function getCompactRelicValue(eng: EngravingEntry): string {
@@ -87,12 +87,12 @@ export function StatsEngravingsSection({ build }: StatsEngravingsSectionProps) {
     build.keyBreakpoints.length > 0 || build.stats.braceletTips.length > 1;
 
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-      {/* Card 1: Combat Stats (Evolution + Bracelet + Pet) & T4 Accessory Polish Lines (zero combat stats) */}
-      <div className="anikka-panel flex flex-col justify-between p-4">
+    <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+      {/* Card 1: Combat Stats (Evolution + Bracelet + Pet) & T4 Accessory Polish Lines */}
+      <div className="anikka-panel flex flex-col justify-between p-3.5">
         <div>
           <div className="flex items-baseline justify-between gap-2">
-            <h3 className="font-display-anikka text-xl font-semibold leading-tight text-[var(--color-ink)]">
+            <h3 className="font-display-anikka text-lg font-semibold leading-tight text-[var(--color-ink)]">
               Характеристики и бижутерия
             </h3>
             <span className="font-tabular shrink-0 text-xs text-[var(--color-muted)]">
@@ -100,24 +100,23 @@ export function StatsEngravingsSection({ build }: StatsEngravingsSectionProps) {
             </span>
           </div>
 
-          {/* Sub-block 1: Combat Stats from Evolution 140 pts, Bracelet, and Pet */}
-          <p className="mt-1 text-xs text-[var(--color-muted)]">
-            Боевые характеристики: Экспансия {evolutionPoints} оч., браслет и питомец
+          <p className="mt-0.5 text-[11px] leading-snug text-[var(--color-muted)]">
+            Экспансия {evolutionPoints} оч., браслет и питомец
           </p>
 
-          <div className="mt-3 space-y-2.5">
+          <div className="mt-2 space-y-1.5">
             {statRows.map((stat) => {
               const share = Math.min(1, Math.max(0, stat.value / totalStats));
               const sharePct = Math.round(share * 100);
               return (
                 <div key={stat.id}>
-                  <div className="mb-1 flex items-baseline justify-between gap-2">
-                    <span className="text-sm font-medium text-[var(--color-ink)]">
+                  <div className="mb-0.5 flex items-baseline justify-between gap-2">
+                    <span className="text-xs font-medium text-[var(--color-ink)]">
                       {stat.label}
                     </span>
-                    <span className="font-tabular text-sm font-semibold text-[var(--color-ink)]">
+                    <span className="font-tabular text-xs font-semibold text-[var(--color-ink)]">
                       {stat.value}{' '}
-                      <span className="text-xs font-normal text-[var(--color-muted)]">
+                      <span className="text-[11px] font-normal text-[var(--color-muted)]">
                         {sharePct}%
                       </span>
                     </span>
@@ -143,34 +142,45 @@ export function StatsEngravingsSection({ build }: StatsEngravingsSectionProps) {
             })}
           </div>
 
-          {/* Sub-block 2: T4 Accessories (strictly polish lines, ZERO combat stats) + Bracelet */}
-          <div className="mt-4 border-t border-[var(--color-rule)] pt-3">
-            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-1.5">
-              <p className="text-xs font-semibold text-[var(--color-ink)]">
+          {/* T4 Accessories (strictly polish lines, zero combat stats) + Bracelet */}
+          <div className="mt-2.5 border-t border-[var(--color-rule)] pt-2">
+            <div className="mb-1 flex flex-wrap items-baseline justify-between gap-1.5">
+              <p className="text-[11px] font-semibold text-[var(--color-ink)]">
                 Линии бижутерии Т4
               </p>
               <span className="text-[11px] text-[var(--color-muted)]">
-                без боевых статов
+                без боевых характеристик
               </span>
             </div>
 
-            <dl className="space-y-1.5 text-xs leading-relaxed">
-              <div className="grid grid-cols-[74px_minmax(0,1fr)] items-baseline gap-2">
+            <dl className="space-y-1 text-[11px] leading-snug">
+              <div className="grid grid-cols-[68px_minmax(0,1fr)] items-baseline gap-2">
                 <dt className="text-[var(--color-muted)]">Ожерелье</dt>
-                <dd className="text-[var(--color-ink-2)]">{build.stats.necklace}</dd>
+                <dd className="truncate text-[var(--color-ink-2)]" title={build.stats.necklace}>
+                  {build.stats.necklace}
+                </dd>
               </div>
-              <div className="grid grid-cols-[74px_minmax(0,1fr)] items-baseline gap-2">
+              <div className="grid grid-cols-[68px_minmax(0,1fr)] items-baseline gap-2">
                 <dt className="text-[var(--color-muted)]">Серьги</dt>
-                <dd className="text-[var(--color-ink-2)]">{build.stats.earrings}</dd>
+                <dd className="truncate text-[var(--color-ink-2)]" title={build.stats.earrings}>
+                  {build.stats.earrings}
+                </dd>
               </div>
-              <div className="grid grid-cols-[74px_minmax(0,1fr)] items-baseline gap-2">
+              <div className="grid grid-cols-[68px_minmax(0,1fr)] items-baseline gap-2">
                 <dt className="text-[var(--color-muted)]">Кольца</dt>
-                <dd className="text-[var(--color-ink-2)]">{build.stats.rings}</dd>
+                <dd className="truncate text-[var(--color-ink-2)]" title={build.stats.rings}>
+                  {build.stats.rings}
+                </dd>
               </div>
               {build.stats.braceletTips[0] && (
-                <div className="grid grid-cols-[74px_minmax(0,1fr)] items-baseline gap-2 border-t border-[var(--border-subtle)] pt-1.5">
+                <div className="grid grid-cols-[68px_minmax(0,1fr)] items-baseline gap-2 border-t border-[var(--border-subtle)] pt-1">
                   <dt className="text-[var(--color-muted)]">Браслет</dt>
-                  <dd className="text-[var(--color-ink-2)]">{build.stats.braceletTips[0]}</dd>
+                  <dd
+                    className="truncate text-[var(--color-ink-2)]"
+                    title={build.stats.braceletTips[0]}
+                  >
+                    {build.stats.braceletTips[0]}
+                  </dd>
                 </div>
               )}
             </dl>
@@ -179,18 +189,18 @@ export function StatsEngravingsSection({ build }: StatsEngravingsSectionProps) {
 
         {/* Concise breakpoints & bracelet disclosure */}
         {hasExtraDetails && (
-          <div className="mt-3 border-t border-[var(--border-subtle)] pt-2">
+          <div className="mt-2 border-t border-[var(--border-subtle)] pt-1.5">
             <button
               type="button"
               onClick={() => setShowBreakpoints((prev) => !prev)}
               aria-expanded={showBreakpoints}
-              className="inline-flex min-h-11 w-full items-center justify-between gap-2 whitespace-nowrap rounded-[var(--radius-xs)] px-1 py-1.5 text-xs font-medium leading-6 text-[var(--color-ink-2)] transition-colors duration-[var(--dur-short)] hover:text-[var(--color-ink)]"
+              className="inline-flex min-h-10 w-full items-center justify-between gap-2 whitespace-nowrap rounded-[var(--radius-xs)] px-1 py-1 text-xs font-medium leading-5 text-[var(--color-ink-2)] transition-colors duration-[var(--dur-short)] hover:text-[var(--color-ink)] xl:min-h-8"
             >
               <span>
-                Пороги характеристик и браслет ({build.keyBreakpoints.length})
+                Пороги и браслет ({build.keyBreakpoints.length})
               </span>
               <ChevronDown
-                className={`h-4 w-4 shrink-0 text-[var(--color-muted)] transition-transform duration-[var(--dur-short)] ${
+                className={`h-3.5 w-3.5 shrink-0 text-[var(--color-muted)] transition-transform duration-[var(--dur-short)] ${
                   showBreakpoints ? 'rotate-180' : ''
                 }`}
                 aria-hidden="true"
@@ -201,12 +211,27 @@ export function StatsEngravingsSection({ build }: StatsEngravingsSectionProps) {
               <div
                 role="region"
                 aria-label="Ключевые пороги характеристик и браслета"
-                className="mt-1.5 space-y-2.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--color-paper)] p-3 text-xs leading-relaxed text-[var(--color-ink-2)]"
+                className="mt-1.5 space-y-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--color-paper)] p-2.5 text-xs leading-relaxed text-[var(--color-ink-2)]"
               >
                 <p>{build.stats.summary}</p>
 
+                <dl className="space-y-1 border-t border-[var(--border-subtle)] pt-2">
+                  <div>
+                    <dt className="inline font-medium text-[var(--color-ink)]">Ожерелье: </dt>
+                    <dd className="inline">{build.stats.necklace}</dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-medium text-[var(--color-ink)]">Серьги: </dt>
+                    <dd className="inline">{build.stats.earrings}</dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-medium text-[var(--color-ink)]">Кольца: </dt>
+                    <dd className="inline">{build.stats.rings}</dd>
+                  </div>
+                </dl>
+
                 {build.keyBreakpoints.length > 0 && (
-                  <ul className="space-y-1.5 border-t border-[var(--border-subtle)] pt-2">
+                  <ul className="space-y-1 border-t border-[var(--border-subtle)] pt-2">
                     {build.keyBreakpoints.map((bp) => (
                       <li key={bp} className="flex items-start gap-1.5">
                         <ChevronRight
@@ -244,9 +269,9 @@ export function StatsEngravingsSection({ build }: StatsEngravingsSectionProps) {
       </div>
 
       {/* Card 2: Relic-Only T4 Engravings (20/20 books, single-line rows, click to expand) */}
-      <div className="anikka-panel flex flex-col p-4">
+      <div className="anikka-panel flex flex-col p-3.5">
         <div className="flex items-baseline justify-between gap-2">
-          <h3 className="font-display-anikka text-xl font-semibold leading-tight text-[var(--color-ink)]">
+          <h3 className="font-display-anikka text-lg font-semibold leading-tight text-[var(--color-ink)]">
             Гравировки
           </h3>
           <span className="font-tabular shrink-0 text-xs text-[var(--color-muted)]">
@@ -254,7 +279,7 @@ export function StatsEngravingsSection({ build }: StatsEngravingsSectionProps) {
           </span>
         </div>
 
-        <ul className="mt-2.5 divide-y divide-[var(--border-subtle)]">
+        <ul className="mt-2 divide-y divide-[var(--border-subtle)]">
           {build.engravings.map((eng) => {
             const isExpanded = expandedEngravingId === eng.id;
             const compactValue = getCompactRelicValue(eng);
@@ -267,14 +292,14 @@ export function StatsEngravingsSection({ build }: StatsEngravingsSectionProps) {
                     setExpandedEngravingId((prev) => (prev === eng.id ? null : eng.id))
                   }
                   aria-expanded={isExpanded}
-                  className="flex min-h-11 w-full items-center justify-between gap-2 whitespace-nowrap rounded-[var(--radius-xs)] px-1 py-1.5 text-left leading-6 transition-colors duration-[var(--dur-short)] hover:bg-[var(--color-paper-3)]"
+                  className="flex min-h-11 w-full items-center justify-between gap-2 whitespace-nowrap rounded-[var(--radius-xs)] px-1 py-1 text-left leading-6 transition-colors duration-[var(--dur-short)] hover:bg-[var(--color-paper-3)] xl:min-h-[38px]"
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     <GameIcon
                       iconKey={eng.iconKey}
                       category="engravings"
                       label={eng.name.ru}
-                      size={28}
+                      size={26}
                       rounded="xs"
                     />
                     <span className="truncate text-sm font-medium text-[var(--color-ink)]">
@@ -302,7 +327,7 @@ export function StatsEngravingsSection({ build }: StatsEngravingsSectionProps) {
                   <div
                     role="region"
                     aria-label={`Подробности гравировки ${eng.name.ru}`}
-                    className="mb-2 space-y-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--color-paper)] px-3 py-2.5 text-xs leading-relaxed text-[var(--color-ink-2)]"
+                    className="mb-1.5 space-y-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--color-paper)] px-3 py-2 text-xs leading-relaxed text-[var(--color-ink-2)]"
                   >
                     {eng.relicBonus && (
                       <p className="text-[var(--color-ink)]">

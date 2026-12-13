@@ -66,7 +66,7 @@ export function HeroBanner({
       profile: eoProfile,
       artUrl: stanceEoUrl,
       shortCode: 'SA',
-      subtitle: 'Энергия шэнь, бывшая «Медитация»',
+      subtitle: 'Энергия шэнь, три удара Отрешения',
       swatchVar: 'var(--spec-eo-primary)',
     },
   ];
@@ -128,51 +128,46 @@ export function HeroBanner({
           height={756}
           fetchPriority="high"
           decoding="async"
-          className="h-full w-full object-cover object-[76%_20%] opacity-50 sm:opacity-60"
+          className="h-full w-full object-cover object-[76%_20%] opacity-45 sm:opacity-55"
         />
         <div
           className="absolute inset-0"
           style={{
             background:
-              'linear-gradient(92deg, var(--color-paper) 0%, color-mix(in oklch, var(--color-paper) 94%, transparent) 42%, color-mix(in oklch, var(--color-paper) 68%, transparent) 72%, color-mix(in oklch, var(--color-paper) 84%, transparent) 100%)',
+              'linear-gradient(92deg, var(--color-paper) 0%, color-mix(in oklch, var(--color-paper) 94%, transparent) 42%, color-mix(in oklch, var(--color-paper) 70%, transparent) 72%, color-mix(in oklch, var(--color-paper) 86%, transparent) 100%)',
           }}
         />
         <div
           className="absolute inset-0"
           style={{
             background:
-              'linear-gradient(180deg, color-mix(in oklch, var(--color-paper) 40%, transparent) 0%, transparent 28%, color-mix(in oklch, var(--color-paper) 88%, transparent) 84%, var(--color-paper) 100%)',
+              'linear-gradient(180deg, color-mix(in oklch, var(--color-paper) 42%, transparent) 0%, transparent 28%, color-mix(in oklch, var(--color-paper) 88%, transparent) 84%, var(--color-paper) 100%)',
           }}
         />
       </div>
 
-      {/* Sleek compact hero content so the Full Build Sheet begins inside 1280x800 fold */}
-      <div className="relative mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:py-6">
-        {/* Row 1: Title + concise subtitle + active build 1-line tagline */}
-        <div className="flex flex-col gap-1.5 md:flex-row md:items-baseline md:justify-between md:gap-6">
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+      {/* Razor-sleek horizontal Dark Anikka header strip (<= 135px at 1920x1080) */}
+      <div className="relative mx-auto max-w-[1360px] px-4 py-3 sm:px-6 xl:py-2.5 2xl:max-w-[1520px]">
+        {/* Row 1: Title + 2-Stance Switcher + Inline 111/222/333 Core Switcher */}
+        <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between xl:gap-4">
+          {/* Left: Display Heading & patch date */}
+          <div className="flex shrink-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 xl:flex-col xl:gap-y-0.5">
             <h1
               id="hero-title"
-              className="font-display-anikka text-3xl font-semibold leading-none text-[var(--color-ink)] sm:text-4xl lg:text-[2.625rem]"
+              className="font-display-anikka text-2xl font-semibold leading-none text-[var(--color-ink)] sm:text-3xl xl:text-[2rem]"
             >
               Ки-мастер
             </h1>
-            <p className="text-sm text-[var(--color-ink-2)]">
+            <p className="whitespace-nowrap text-xs text-[var(--color-ink-2)]">
               Русская версия, декабрь 2026
             </p>
           </div>
 
-          <p className="min-w-0 text-pretty text-sm font-medium leading-snug text-[var(--color-ink-2)] md:max-w-[56%] md:text-right">
-            {build.tagline}
-          </p>
-        </div>
-
-        {/* Row 2: Compact 2-stance switcher + inline 3-segment Core Switcher (111 / 222 / 333) */}
-        <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-stretch lg:justify-between">
+          {/* Center: Compact 2-Stance Switcher */}
           <div
             role="tablist"
             aria-label="Выбор классовой стойки Ки-мастера"
-            className="grid flex-1 grid-cols-1 gap-2.5 sm:grid-cols-2 lg:max-w-[740px]"
+            className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-2 xl:max-w-[660px]"
           >
             {stances.map((stance) => {
               const isSelected = spec === stance.id;
@@ -219,19 +214,19 @@ export function HeroBanner({
                     }}
                   />
 
-                  <div className="relative flex min-h-[62px] items-center justify-between gap-2.5 px-3.5 py-2.5 pl-4.5">
+                  <div className="relative flex min-h-[50px] items-center justify-between gap-2 px-3 py-1.5 pl-4">
                     <div className="min-w-0">
-                      <div className="flex min-w-0 items-center gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5">
                         <SpecIcon
-                          className="h-4 w-4 shrink-0"
+                          className="h-3.5 w-3.5 shrink-0"
                           style={{ color: stance.swatchVar }}
                           aria-hidden="true"
                         />
-                        <span className="truncate font-display-anikka text-lg font-semibold leading-tight text-[var(--color-ink)]">
+                        <span className="truncate font-display-anikka text-base font-semibold leading-tight text-[var(--color-ink)]">
                           {stance.profile.name.ru}
                         </span>
                       </div>
-                      <p className="mt-0.5 truncate text-xs text-[var(--color-ink-2)]">
+                      <p className="mt-0.5 truncate text-[11px] leading-tight text-[var(--color-ink-2)]">
                         {stance.subtitle}
                       </p>
                     </div>
@@ -252,8 +247,8 @@ export function HeroBanner({
             })}
           </div>
 
-          {/* Inline 3-segment Core Switcher (111 / 222 / 333) */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-3.5 py-2 lg:shrink-0 lg:justify-start">
+          {/* Right: Inline 3-segment Core Switcher (111 | 222 | 333) */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-md)] border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-3 py-1.5 xl:shrink-0 xl:justify-start">
             <span className="text-xs font-medium text-[var(--color-ink-2)]">
               Ядра Порядка
             </span>
@@ -261,7 +256,7 @@ export function HeroBanner({
             <div
               role="tablist"
               aria-label="Выбор набора ядер Созвездий А.Р.К."
-              className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] p-1"
+              className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] p-0.5"
             >
               {CORE_OPTIONS.map((option, index) => {
                 const isActive = core === option.id;
@@ -273,7 +268,7 @@ export function HeroBanner({
                     aria-selected={isActive}
                     onClick={() => setCore(option.id)}
                     onKeyDown={(e) => handleCoreKeyDown(e, index)}
-                    className={`relative inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-[var(--radius-xs)] px-4 py-1.5 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px ${
+                    className={`relative inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-[var(--radius-xs)] px-3.5 py-1 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px xl:min-h-[36px] ${
                       isActive
                         ? 'text-[var(--color-accent-ink)]'
                         : 'text-[var(--color-ink-2)] hover:text-[var(--color-ink)]'
@@ -297,41 +292,50 @@ export function HeroBanner({
           </div>
         </div>
 
-        {/* Row 3: Ultra-compact 4 inline KPIs separated by subtle hairline */}
-        <dl className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-[var(--color-rule)] pt-3 lg:flex lg:flex-wrap lg:items-baseline lg:justify-between lg:gap-x-6 lg:gap-y-2">
-          <div className="flex min-w-0 flex-col gap-0.5 lg:flex-row lg:items-baseline lg:gap-2">
-            <dt className="shrink-0 text-xs text-[var(--color-muted)]">Основной параметр</dt>
-            <dd className="flex flex-wrap items-baseline gap-x-1.5">
-              <span className="whitespace-nowrap text-sm font-semibold leading-snug text-[var(--color-ink)]">
-                {primaryStat.label}
-              </span>
-              <span className="font-tabular whitespace-nowrap text-sm font-semibold leading-snug text-[var(--color-accent)]">
-                {primaryStat.value}
-              </span>
-            </dd>
-          </div>
+        {/* Row 2: Compact 1-line KPI strip + 1-line active tagline */}
+        <div className="mt-2.5 flex flex-col gap-2 border-t border-[var(--color-rule)] pt-2 xl:flex-row xl:items-baseline xl:justify-between xl:gap-5">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4 xl:flex xl:shrink-0 xl:flex-wrap xl:items-baseline xl:gap-x-5 xl:gap-y-1">
+            <div className="flex min-w-0 flex-col gap-0.5 xl:flex-row xl:items-baseline xl:gap-1.5">
+              <dt className="shrink-0 text-xs text-[var(--color-muted)]">Основной параметр</dt>
+              <dd className="flex flex-wrap items-baseline gap-x-1">
+                <span className="whitespace-nowrap text-xs font-semibold text-[var(--color-ink)]">
+                  {primaryStat.label}
+                </span>
+                <span className="font-tabular whitespace-nowrap text-xs font-semibold text-[var(--color-accent)]">
+                  {primaryStat.value}
+                </span>
+              </dd>
+            </div>
 
-          <div className="flex min-w-0 flex-col gap-0.5 lg:flex-row lg:items-baseline lg:gap-2">
-            <dt className="shrink-0 text-xs text-[var(--color-muted)]">Профиль</dt>
-            <dd className="text-sm font-semibold leading-snug text-[var(--color-ink)]">
-              {build.metrics.dpsProfileLabel}
-            </dd>
-          </div>
+            <div className="flex min-w-0 flex-col gap-0.5 xl:flex-row xl:items-baseline xl:gap-1.5">
+              <dt className="shrink-0 text-xs text-[var(--color-muted)]">Стиль боя</dt>
+              <dd className="text-xs font-semibold text-[var(--color-ink)] xl:truncate">
+                {build.metrics.dpsProfileLabel}
+              </dd>
+            </div>
 
-          <div className="flex min-w-0 flex-col gap-0.5 lg:flex-row lg:items-baseline lg:gap-2">
-            <dt className="shrink-0 text-xs text-[var(--color-muted)]">Сложность</dt>
-            <dd className="font-tabular whitespace-nowrap text-sm font-semibold leading-snug text-[var(--color-seal)]">
-              {build.metrics.difficultyRating} / 10
-            </dd>
-          </div>
+            <div className="flex min-w-0 flex-col gap-0.5 xl:flex-row xl:items-baseline xl:gap-1.5">
+              <dt className="shrink-0 text-xs text-[var(--color-muted)]">Сложность</dt>
+              <dd className="font-tabular whitespace-nowrap text-xs font-semibold text-[var(--color-seal)]">
+                {build.metrics.difficultyRating} / 10
+              </dd>
+            </div>
 
-          <div className="flex min-w-0 flex-col gap-0.5 lg:flex-row lg:items-baseline lg:gap-2">
-            <dt className="shrink-0 text-xs text-[var(--color-muted)]">Самоцветы</dt>
-            <dd className="font-tabular whitespace-nowrap text-sm font-semibold leading-snug text-[var(--color-ink)]">
-              {damageGemsCount} урон / {cooldownGemsCount} КД
-            </dd>
-          </div>
-        </dl>
+            <div className="flex min-w-0 flex-col gap-0.5 xl:flex-row xl:items-baseline xl:gap-1.5">
+              <dt className="shrink-0 text-xs text-[var(--color-muted)]">Самоцветы</dt>
+              <dd className="font-tabular whitespace-nowrap text-xs font-semibold text-[var(--color-ink)]">
+                {damageGemsCount} урон / {cooldownGemsCount} КД
+              </dd>
+            </div>
+          </dl>
+
+          <p
+            title={build.tagline}
+            className="min-w-0 text-pretty text-xs font-medium leading-snug text-[var(--color-ink-2)] xl:truncate xl:text-right"
+          >
+            {build.tagline}
+          </p>
+        </div>
 
         <span className="sr-only" role="status" aria-live="polite">
           {`Выбрана сборка: ${specProfile.name.ru}, ядра ${CORE_OPTIONS.find((item) => item.id === core)?.shortLabel ?? core}.`}

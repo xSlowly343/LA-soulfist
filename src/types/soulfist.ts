@@ -15,7 +15,6 @@ export type GuideSectionId =
   | 'ark-grid'
   | 'rotations'
   | 'hype'
-  | 'calculator'
   | 'raid-tips';
 
 export interface LocalizedName {
@@ -203,22 +202,29 @@ export type ArkPassiveCategory = 'evolution' | 'enlightenment' | 'leap';
 export interface ArkPassiveNode {
   id: string;
   category: ArkPassiveCategory;
-  tier: 1 | 2 | 3 | 4;
+  tier: 1 | 2 | 3 | 4 | 5;
   name: LocalizedName;
   iconKey?: string;
-  /** Allocated points in this build */
+  /** Вложенный уровень узла в этой сборке */
   points: number;
-  /** Maximum rank of the node */
+  /** Максимальный уровень узла */
   maxPoints: number;
+  /** Стоимость 1 уровня узла в очках ветки (например: 1, 10, 15 в Экспансии; 8/24/2 в Становлении; 4/2/10 в Прогрессе) */
+  pointCostPerRank?: number;
+  /** Итого потрачено очков ветки на этот узел (points * pointCostPerRank) */
+  spentPoints?: number;
   effect: string;
-  /** Highlights spec-defining keystone nodes */
+  /** Выделяет ключевые узлы специализации */
   highlight?: boolean;
   critBonusPct?: number;
   cdrBonusPct?: number;
 }
 
 export interface ArkPassiveBranch {
+  /** Фактически вложено очков в ветке (140 / 100 / 70) */
   totalPoints: number;
+  /** Максимальный бюджет ветки в игре (140 / 101 / 70) */
+  maxBudget?: number;
   summary: string;
   nodes: ArkPassiveNode[];
 }
@@ -298,12 +304,14 @@ export interface RotationStep {
   timestampSec: number;
   /** Visual cast/channel duration in seconds for timeline bars */
   durationSec: number;
+  /** Краткое название боевой фазы для группировки шагов ротации */
+  phaseLabel?: string;
   skillId: string;
   skillName: LocalizedName;
   iconKey: string;
   hypeLevel: HypeLevel;
   energyState?: EnergyState;
-  /** True when the skill lands inside the Energy Release (Всплеск энергии) self-buff window */
+  /** True when the skill lands inside the active buff / burst window */
   isBuffWindow?: boolean;
   /** True for flagship burst skills (World Decimation, Energy Blast, Hyper Awakening, etc.) */
   isKeyBurst?: boolean;

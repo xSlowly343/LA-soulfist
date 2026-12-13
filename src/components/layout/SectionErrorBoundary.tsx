@@ -36,7 +36,7 @@ export class SectionErrorBoundary extends Component<
     }
 
     return (
-      <section className="mx-auto max-w-[1360px] px-4 py-8 sm:px-6">
+      <section className="mx-auto max-w-[1360px] px-4 py-8 sm:px-6 2xl:max-w-[1520px]">
         <div
           role="alert"
           className="anikka-panel flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between"

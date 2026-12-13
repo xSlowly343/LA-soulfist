@@ -1,117 +1,231 @@
 import type {
   ArkPassiveBranch,
+  ArkPassiveNode,
   ArkPassiveTreeData,
   CoreId,
   SpecId,
 } from '@/types/soulfist';
 
-function makeRsEvolution(config: {
+interface EvolutionConfig {
+  spec: SpecId;
+  specPts: number;
   critPts: number;
   swiftPts: number;
   keenSensePts: number;
   limitBreakPts: number;
+  optimizedTrainingPts: number;
+  tier4Main: 'master-strike' | 'exultation';
   summary: string;
-}): ArkPassiveBranch {
+}
+
+function makeEvolution(cfg: EvolutionConfig): ArkPassiveBranch {
+  const nodes: ArkPassiveNode[] = [];
+
+  if (cfg.specPts > 0) {
+    nodes.push({
+      id: 'evo-specialization',
+      category: 'evolution',
+      tier: 1,
+      name: { ru: 'Мастерство' },
+      iconKey: 'evo-specialization',
+      points: cfg.specPts,
+      maxPoints: 30,
+      pointCostPerRank: 1,
+      spentPoints: cfg.specPts,
+      effect: `+${cfg.specPts * 50} ед. Мастерства (+50 за уровень). Усиливает 3-ю ступень Силы, урон Пробуждения и напрямую сокращает длительность Усталости.`,
+      highlight: cfg.spec === 'rs',
+    });
+  }
+
+  if (cfg.swiftPts > 0 && cfg.spec === 'eo') {
+    nodes.push({
+      id: 'evo-swiftness',
+      category: 'evolution',
+      tier: 1,
+      name: { ru: 'Сноровка' },
+      iconKey: 'evo-swiftness',
+      points: cfg.swiftPts,
+      maxPoints: 30,
+      pointCostPerRank: 1,
+      spentPoints: cfg.swiftPts,
+      effect: `+${cfg.swiftPts * 50} ед. Сноровки (−${(cfg.swiftPts * 50 * 0.021473).toFixed(1)}% КД, +${(cfg.swiftPts * 50 * 0.01717).toFixed(1)}% скорости атаки и передвижения). Закрывает 140% скорости бега под «Неутомимый натиск».`,
+      highlight: true,
+      cdrBonusPct: Number((cfg.swiftPts * 50 * 0.021473).toFixed(2)),
+    });
+  }
+
+  if (cfg.critPts > 0) {
+    nodes.push({
+      id: 'evo-crit',
+      category: 'evolution',
+      tier: 1,
+      name: { ru: 'Смертоносность' },
+      iconKey: 'evo-crit',
+      points: cfg.critPts,
+      maxPoints: 30,
+      pointCostPerRank: 1,
+      spentPoints: cfg.critPts,
+      effect: `+${cfg.critPts * 50} ед. Смертоносности (+${(cfg.critPts * 50 * 0.03578).toFixed(1)}% базового КШ).`,
+      critBonusPct: Number((cfg.critPts * 50 * 0.03578).toFixed(2)),
+    });
+  }
+
+  if (cfg.swiftPts > 0 && cfg.spec === 'rs') {
+    nodes.push({
+      id: 'evo-swiftness',
+      category: 'evolution',
+      tier: 1,
+      name: { ru: 'Сноровка' },
+      iconKey: 'evo-swiftness',
+      points: cfg.swiftPts,
+      maxPoints: 30,
+      pointCostPerRank: 1,
+      spentPoints: cfg.swiftPts,
+      effect: `+${cfg.swiftPts * 50} ед. Сноровки (−${(cfg.swiftPts * 50 * 0.021473).toFixed(1)}% КД, +${(cfg.swiftPts * 50 * 0.01717).toFixed(1)}% скорости атаки и бега). Ускоряет ритм умений и перекрывает штраф «Карающей длани».`,
+      cdrBonusPct: Number((cfg.swiftPts * 50 * 0.021473).toFixed(2)),
+    });
+  }
+
+  if (cfg.keenSensePts > 0) {
+    nodes.push({
+      id: 'evo-keen-sense',
+      category: 'evolution',
+      tier: 2,
+      name: { ru: 'Отточенные рефлексы' },
+      iconKey: 'evo-keen-sense',
+      points: cfg.keenSensePts,
+      maxPoints: 2,
+      pointCostPerRank: 10,
+      spentPoints: cfg.keenSensePts * 10,
+      effect: `Вероятность критического удара +${cfg.keenSensePts * 4}%, экспансивный урон +${cfg.keenSensePts * 5}%. Помогает стабильно окупать «Моргенштерн» (+52% КУ).`,
+      critBonusPct: cfg.keenSensePts * 4,
+    });
+  }
+
+  if (cfg.limitBreakPts > 0) {
+    nodes.push({
+      id: 'evo-limit-break',
+      category: 'evolution',
+      tier: 2,
+      name: { ru: 'Исключительный дар' },
+      iconKey: 'evo-limit-break',
+      points: cfg.limitBreakPts,
+      maxPoints: 3,
+      pointCostPerRank: 10,
+      spentPoints: cfg.limitBreakPts * 10,
+      effect: `Экспансивный урон повышается на ${cfg.limitBreakPts * 10}% (+10% за уровень). При сильной групповой синергии на шанс крита очки из «Отточенных рефлексов» переводят сюда.`,
+      highlight: cfg.limitBreakPts >= 2,
+    });
+  }
+
+  if (cfg.optimizedTrainingPts > 0) {
+    nodes.push({
+      id: 'evo-optimized-training',
+      category: 'evolution',
+      tier: 2,
+      name: { ru: 'Изнурительные тренировки' },
+      iconKey: 'evo-optimized-training',
+      points: cfg.optimizedTrainingPts,
+      maxPoints: 2,
+      pointCostPerRank: 10,
+      spentPoints: cfg.optimizedTrainingPts * 10,
+      effect: `Время восстановления всех умений (кроме Пробуждения, «Подъема!» и маневра) сокращается на ${cfg.optimizedTrainingPts * 4}%, экспансивный урон повышается на ${cfg.optimizedTrainingPts * 5}%.`,
+      highlight: cfg.optimizedTrainingPts >= 2,
+      cdrBonusPct: cfg.optimizedTrainingPts * 4,
+    });
+  }
+
+  nodes.push({
+    id: 'evo-explosive-rush',
+    category: 'evolution',
+    tier: 3,
+    name: { ru: 'Взрывной натиск' },
+    iconKey: 'evo-explosive-rush',
+    points: 2,
+    maxPoints: 2,
+    pointCostPerRank: 10,
+    spentPoints: 20,
+    effect:
+      'Вероятность критического удара повышается на 24,0%, экспансивный урон — на 4,0%. Альтернатива при избытке КШ в группе — «Машина для убийства» (+24% экспансивного урона и +8% скорости атаки).',
+    highlight: true,
+    critBonusPct: 24,
+  });
+
+  if (cfg.tier4Main === 'master-strike') {
+    nodes.push({
+      id: 'evo-master-strike',
+      category: 'evolution',
+      tier: 4,
+      name: { ru: 'Мастерский удар' },
+      iconKey: 'evo-master-strike',
+      points: 1,
+      maxPoints: 1,
+      pointCostPerRank: 10,
+      spentPoints: 10,
+      effect:
+        'Получаемый урон снижается на 4,0%. При применении умений (кроме маневра и «Подъема!») на 10 сек накладывается до 5 уровней эффекта: суммарно +7,0% КШ и +8,5% доп. урона. Альтернатива при высоком КШ — «Ликование».',
+      highlight: true,
+      critBonusPct: 7,
+    });
+  } else {
+    nodes.push({
+      id: 'evo-exultation',
+      category: 'evolution',
+      tier: 4,
+      name: { ru: 'Ликование' },
+      iconKey: 'evo-exultation',
+      points: 1,
+      maxPoints: 1,
+      pointCostPerRank: 10,
+      spentPoints: 10,
+      effect:
+        'При нанесении критического удара урон дополнительно повышается на 12,0%, а получаемый урон снижается на 4,0%. Отлично раскрывается при высоком КШ в «Пути Отрешения».',
+      highlight: true,
+    });
+  }
+
+  nodes.push({
+    id: 'evo-crushing',
+    category: 'evolution',
+    tier: 4,
+    name: { ru: 'Сокрушение' },
+    iconKey: 'evo-crushing',
+    points: 1,
+    maxPoints: 1,
+    pointCostPerRank: 10,
+    spentPoints: 10,
+    effect: 'Экспансивный урон повышается на 20,0%, а получаемый урон снижается на 4,0%.',
+    highlight: true,
+  });
+
+  nodes.push({
+    id: 'evo-war-flame',
+    category: 'evolution',
+    tier: 5,
+    name: { ru: 'Пламя войны' },
+    iconKey: 'evo-war-flame',
+    points: 2,
+    maxPoints: 2,
+    pointCostPerRank: 15,
+    spentPoints: 30,
+    effect:
+      'Экспансивный урон +12,0% и эффективность стигмы +8,0%. В начале боя даёт 6 уровней «Пламя войны II» (−3 при сбитии с ног, +1 каждые 2 сек): итого до +21,0% экспансивного урона и +20,0% стигмы.',
+    highlight: true,
+  });
+
   return {
     totalPoints: 140,
-    summary: config.summary,
-    nodes: [
-      {
-        id: 'evo-specialization',
-        category: 'evolution',
-        tier: 1,
-        name: { ru: 'Мастерство' },
-        iconKey: 'evo-specialization',
-        points: 30,
-        maxPoints: 30,
-        effect:
-          '+1 500 Мастерства (+50 за очко). Максимальный прирост урона Умений Силы, 3-й ступени Силы, Пробуждения и прямое сокращение длительности Усталости.',
-        highlight: true,
-      },
-      {
-        id: 'evo-crit',
-        category: 'evolution',
-        tier: 1,
-        name: { ru: 'Смертоносность' },
-        iconKey: 'evo-crit',
-        points: config.critPts,
-        maxPoints: 30,
-        effect: `+${config.critPts * 50} Смертоносности (+${(config.critPts * 50 * 0.03578).toFixed(1)}% базового шанса крита). Балансируется со Сноровкой по уровню камней КД.`,
-        critBonusPct: Number((config.critPts * 50 * 0.03578).toFixed(2)),
-      },
-      ...(config.swiftPts > 0
-        ? [
-            {
-              id: 'evo-swiftness',
-              category: 'evolution' as const,
-              tier: 1 as const,
-              name: { ru: 'Сноровка' },
-              iconKey: 'evo-swiftness',
-              points: config.swiftPts,
-              maxPoints: 30,
-              effect: `+${config.swiftPts * 50} Сноровки (−${(config.swiftPts * 50 * 0.021473).toFixed(1)}% КД, +${(config.swiftPts * 50 * 0.01717).toFixed(1)}% скорости атаки под «Карающую длань»).`,
-              cdrBonusPct: Number((config.swiftPts * 50 * 0.021473).toFixed(2)),
-            },
-          ]
-        : []),
-      ...(config.keenSensePts > 0
-        ? [
-            {
-              id: 'evo-keen-sense',
-              category: 'evolution' as const,
-              tier: 2 as const,
-              name: { ru: 'Отточенные рефлексы' },
-              iconKey: 'evo-keen-sense',
-              points: config.keenSensePts,
-              maxPoints: 2,
-              effect: `Шанс критического удара +${config.keenSensePts * 4}%, экспансивный урон +${config.keenSensePts * 5}%. Помогает уверенно окупать реликтовый «Моргенштерн» (+52% крит. урона).`,
-              critBonusPct: config.keenSensePts * 4,
-            },
-          ]
-        : []),
-      {
-        id: 'evo-limit-break',
-        category: 'evolution',
-        tier: 2,
-        name: { ru: 'Исключительный дар' },
-        iconKey: 'evo-limit-break',
-        points: config.limitBreakPts,
-        maxPoints: 3,
-        effect: `Экспансивный урон +${config.limitBreakPts * 10}%. При высокой крит-синергии в группе переводите очки из «Отточенных рефлексов» сюда (до 3/3).`,
-        highlight: config.limitBreakPts >= 2,
-      },
-      {
-        id: 'evo-strike',
-        category: 'evolution',
-        tier: 3,
-        name: { ru: 'Сокрушительный удар' },
-        iconKey: 'evo-strike',
-        points: 2,
-        maxPoints: 2,
-        effect:
-          'Повышает шанс критического удара и критический урон в бою (40 оч. Экспансии). Альтернатива при избытке крита — «Яростная кара».',
-        highlight: true,
-      },
-      {
-        id: 'evo-standing-striker',
-        category: 'evolution',
-        tier: 4,
-        name: { ru: 'Непоколебимый боец' },
-        iconKey: 'evo-standing-striker',
-        points: 2,
-        maxPoints: 2,
-        effect:
-          'Накапливающийся экспансивный урон (30 оч. Экспансии) — стабильный универсальный выбор для «Воплощения Силы». При суммарном шансе крита свыше 85% возможна замена на «Тупой шип».',
-        highlight: true,
-      },
-    ],
+    maxBudget: 140,
+    summary: cfg.summary,
+    nodes,
   };
 }
 
-function makeRsEnlightenment(variantNote: string): ArkPassiveBranch {
+function makeRsEnlightenment(summary: string): ArkPassiveBranch {
   return {
-    totalPoints: 101,
-    summary: variantNote,
+    totalPoints: 100,
+    maxBudget: 101,
+    summary,
     nodes: [
       {
         id: 'enl-robust-spirit',
@@ -121,234 +235,80 @@ function makeRsEnlightenment(variantNote: string): ArkPassiveBranch {
         iconKey: 'enl-robust-spirit',
         points: 3,
         maxPoints: 3,
+        pointCostPerRank: 8,
+        spentPoints: 24,
         effect:
-          'Отключает 1-ю и 2-ю ступени Силы: мгновенно включает 3-ю ступень с бюджетом 200 сек. Каждое Умение Силы тратит 20 сек длительности за +5% / +10% / +15% бонусного урона.',
+          'Остаётся только 3-я ступень Силы с бюджетом 200 сек. Применение Умений Силы расходует 20 сек длительности, но повышает их урон на 15,0%.',
         highlight: true,
       },
       {
-        id: 'enl-internal-energy',
+        id: 'enl-second-wind',
         category: 'enlightenment',
         tier: 2,
-        name: { ru: 'Внутренняя мощь' },
-        iconKey: 'enl-internal-energy',
+        name: { ru: 'Второе дыхание ки' },
+        iconKey: 'enl-second-wind',
         points: 3,
         maxPoints: 3,
+        pointCostPerRank: 8,
+        spentPoints: 24,
         effect:
-          'Шанс критического удара +3% / +6% / +10%. В состоянии Усталости каждое применённое Боевое искусство сокращает длительность Усталости на 3,5%.',
+          'Шанс критического удара повышается на 10,0%. В состоянии Усталости каждое обычное умение сокращает длительность Усталости на 3,5%.',
         highlight: true,
         critBonusPct: 10,
       },
       {
-        id: 'enl-hype-enhancement',
+        id: 'enl-inner-might',
         category: 'enlightenment',
         tier: 3,
-        name: { ru: 'Усиление Ступени Силы' },
-        iconKey: 'enl-hype-enhancement',
+        name: { ru: 'Внутренняя мощь' },
+        iconKey: 'enl-inner-might',
         points: 3,
         maxPoints: 3,
+        pointCostPerRank: 8,
+        spentPoints: 24,
         effect:
-          'Дополнительный бонус урона 3-й ступени Силы +4% / +14% / +24% и урон Пробуждения +40%.',
+          'Увеличение урона в состоянии Силы дополнительно возрастает на 24,0%. Урон умений Пробуждения повышается на 40,0%.',
         highlight: true,
       },
       {
-        id: 'enl-keen-force',
+        id: 'enl-precise-strikes',
         category: 'enlightenment',
         tier: 3,
-        name: { ru: 'Острая энергия' },
-        iconKey: 'enl-keen-force',
-        points: 3,
+        name: { ru: 'Точечные удары' },
+        iconKey: 'enl-precise-strikes',
+        points: 2,
         maxPoints: 5,
+        pointCostPerRank: 2,
+        spentPoints: 4,
         effect:
-          'Дополнительный узел: повышает критический урон Умений Силы в окне 3-й ступени (добирается очками Кармы).',
+          'Побочный узел (4 оч. из свободных 5 оч., остаток 1 очко): в состоянии Силы КУ повышается на 6,4% (+3,2% за уровень). Вариант с ускорением: 1/5 сюда и 1/5 в «Неустанность» (+5% скорости атаки и +1% урона Умений Силы).',
       },
       {
         id: 'enl-limit-break',
         category: 'enlightenment',
         tier: 4,
-        name: { ru: 'Безграничная сила' },
+        name: { ru: 'Безграничная Сила' },
         iconKey: 'enl-limit-break',
         points: 3,
         maxPoints: 3,
+        pointCostPerRank: 8,
+        spentPoints: 24,
         effect:
-          'Усиливает все эффекты Ступени Силы на +11% / +22% / +33% (снижение КД растёт с 25% до 33,25%, скорость атаки — до +20%). В Усталости и Обычном состоянии оставшийся КД всех Обычных умений и Умений Силы (кроме Архиумения) сокращается на 50% при снижении их урона на 50%.',
+          'Все эффекты состояния Силы усиливаются на 33,0% (снижение КД растёт до 33,25%, скорость атаки — до +20%). Вне Силы и в Усталости КД обычных умений и Умений Силы (кроме Архиумений) режется на 50% при снижении их урона на 50%. Пробуждение полностью восстанавливает энергию ки.',
         highlight: true,
-      },
-      {
-        id: 'enl-recoil-control',
-        category: 'enlightenment',
-        tier: 4,
-        name: { ru: 'Контроль отдачи' },
-        iconKey: 'enl-recoil-control',
-        points: 2,
-        maxPoints: 5,
-        effect:
-          'Свободные очки Кармы Становления (кап 101 очко): дополнительное усиление урона и частичное сокращение Усталости при досрочной ручной отмене 3-й ступени Силы.',
       },
     ],
   };
 }
 
-function makeRsLeap(useFinalStrike: boolean, summary: string): ArkPassiveBranch {
+function makeSaEnlightenment(
+  sideNode: 'inner-source' | 'three-stages',
+  summary: string,
+): ArkPassiveBranch {
   return {
-    totalPoints: 70,
+    totalPoints: 100,
+    maxBudget: 101,
     summary,
-    nodes: [
-      {
-        id: 'leap-unleashed-power',
-        category: 'leap',
-        tier: 1,
-        name: { ru: 'Несравненная сила' },
-        iconKey: 'leap-unleashed-power',
-        points: 5,
-        maxPoints: 5,
-        effect:
-          'Урон Архиумения «Спирали Силы» +15% (+3% за уровень).',
-        highlight: true,
-      },
-      {
-        id: 'leap-release-potential',
-        category: 'leap',
-        tier: 1,
-        name: { ru: 'Раскрытие потенциала' },
-        iconKey: 'leap-release-potential',
-        points: 5,
-        maxPoints: 5,
-        effect:
-          'Перезарядка Архиумения «Спирали Силы» −10% (−2% за уровень: с 50 сек до 45 сек до Сноровки и Силы).',
-        cdrBonusPct: 10,
-      },
-      useFinalStrike
-        ? {
-            id: 'leap-final-strike',
-            category: 'leap',
-            tier: 2,
-            name: { ru: 'Финальный удар' },
-            iconKey: 'leap-final-strike',
-            points: 3,
-            maxPoints: 3,
-            effect:
-              'Обязательный узел Т2 для сборки 333: максимизирует взрывной урон «Спиралей Силы». Заменяет «Адаптацию ступени», так как ядро «Упоение мощью» (14 оч.) закрывает расход ки заливом +500 ед.',
-            highlight: true,
-          }
-        : {
-            id: 'leap-level-adaptation',
-            category: 'leap',
-            tier: 2,
-            name: { ru: 'Адаптация ступени' },
-            iconKey: 'leap-level-adaptation',
-            points: 3,
-            maxPoints: 3,
-            effect:
-              'Основной узел Т2 для сборок 111 и 222: усиливает Архиумение «Спирали Силы» в зависимости от активной 3-й ступени Силы и стабилизирует расход энергии ки.',
-            highlight: true,
-          },
-      {
-        id: 'leap-transcendent-power',
-        category: 'leap',
-        tier: 1,
-        name: { ru: 'Запредельная мощь' },
-        iconKey: 'leap-transcendent-power',
-        points: 3,
-        maxPoints: 5,
-        effect:
-          'Увеличивает урон Архипробуждения «Творец звезд» за счёт свободных очков Кармы Прогресса.',
-      },
-    ],
-  };
-}
-
-function makeSaEvolution(config: {
-  swiftPts: number;
-  critPts: number;
-  keenSensePts: number;
-  limitBreakPts: number;
-  summary: string;
-}): ArkPassiveBranch {
-  return {
-    totalPoints: 140,
-    summary: config.summary,
-    nodes: [
-      {
-        id: 'evo-swiftness',
-        category: 'evolution',
-        tier: 1,
-        name: { ru: 'Сноровка' },
-        iconKey: 'evo-swiftness',
-        points: config.swiftPts,
-        maxPoints: 30,
-        effect: `+${config.swiftPts * 50} Сноровки (−${(config.swiftPts * 50 * 0.021473).toFixed(1)}% КД, +${(config.swiftPts * 50 * 0.01717).toFixed(1)}% скорости атаки и бега). Закрывает 140% скорости бега под реликтовый «Неутомимый натиск» (до +19,2%).`,
-        highlight: true,
-        cdrBonusPct: Number((config.swiftPts * 50 * 0.021473).toFixed(2)),
-      },
-      {
-        id: 'evo-crit',
-        category: 'evolution',
-        tier: 1,
-        name: { ru: 'Смертоносность' },
-        iconKey: 'evo-crit',
-        points: config.critPts,
-        maxPoints: 30,
-        effect: `+${config.critPts * 50} Смертоносности (+${(config.critPts * 50 * 0.03578).toFixed(1)}% базового шанса крита).`,
-        critBonusPct: Number((config.critPts * 50 * 0.03578).toFixed(2)),
-      },
-      ...(config.keenSensePts > 0
-        ? [
-            {
-              id: 'evo-keen-sense',
-              category: 'evolution' as const,
-              tier: 2 as const,
-              name: { ru: 'Отточенные рефлексы' },
-              iconKey: 'evo-keen-sense',
-              points: config.keenSensePts,
-              maxPoints: 2,
-              effect: `Шанс крита +${config.keenSensePts * 4}%, экспансивный урон +${config.keenSensePts * 5}%. Компенсирует умеренную Смертоносность при максимальной Сноровке.`,
-              critBonusPct: config.keenSensePts * 4,
-            },
-          ]
-        : []),
-      {
-        id: 'evo-limit-break',
-        category: 'evolution',
-        tier: 2,
-        name: { ru: 'Исключительный дар' },
-        iconKey: 'evo-limit-break',
-        points: config.limitBreakPts,
-        maxPoints: 3,
-        effect: `Экспансивный урон +${config.limitBreakPts * 10}%. В сборке 222 берётся на полные 3/3 (+30%) за счёт перелива Сноровки в Смертоносность.`,
-        highlight: config.limitBreakPts === 3,
-      },
-      {
-        id: 'evo-strike',
-        category: 'evolution',
-        tier: 3,
-        name: { ru: 'Сокрушительный удар' },
-        iconKey: 'evo-strike',
-        points: 2,
-        maxPoints: 2,
-        effect:
-          'Усиливает критический потенциал Боевых искусств и ударов «Пути Отрешения» (40 оч. Экспансии).',
-        highlight: true,
-      },
-      {
-        id: 'evo-supersonic-breakthrough',
-        category: 'evolution',
-        tier: 4,
-        name: { ru: 'Ураганная скорость' },
-        iconKey: 'evo-supersonic-breakthrough',
-        points: 2,
-        maxPoints: 2,
-        effect:
-          'Конвертирует бонусную скорость атаки и передвижения в экспансивный урон (до +24%, 30 оч. Экспансии). Главный узел Т4 для «Пути Отрешения»; при нехватке скорости атаки с «Карающей дланью» в 222 возможна замена на «Непоколебимого бойца».',
-        highlight: true,
-      },
-    ],
-  };
-}
-
-function makeSaEnlightenment(variantNote: string): ArkPassiveBranch {
-  return {
-    totalPoints: 101,
-    summary: variantNote,
     nodes: [
       {
         id: 'enl-supreme-art',
@@ -356,78 +316,217 @@ function makeSaEnlightenment(variantNote: string): ArkPassiveBranch {
         tier: 1,
         name: { ru: 'Путь Отрешения' },
         iconKey: 'enl-supreme-art',
-        points: 3,
-        maxPoints: 3,
+        points: 1,
+        maxPoints: 1,
+        pointCostPerRank: 24,
+        spentPoints: 24,
         effect:
-          'Отключает Ступени Силы и расход ки. Боевые искусства получают +40% урона и генерируют энергию шэнь в объёме 450% от базового восстановления ки (шкала 30 000, по 10 000 на звезду).',
+          'Отключает Ступени Силы и расход энергии ки; шкала заменяется на шкалу Отрешения (30 000 шэнь). Урон обычных умений +40,0%, набор шэнь — 450% от базового восстановления ки. Открывает «Шаг», «Касание» и «Венец отступника» (последний обнуляет шкалу).',
         highlight: true,
       },
       {
-        id: 'enl-supreme-esoterica',
+        id: 'enl-shen-cycle',
         category: 'enlightenment',
         tier: 2,
-        name: { ru: 'Мастерство Отрешения' },
-        iconKey: 'enl-supreme-esoterica',
+        name: { ru: 'Круговорот шэнь' },
+        iconKey: 'enl-shen-cycle',
         points: 3,
         maxPoints: 3,
+        pointCostPerRank: 8,
+        spentPoints: 24,
         effect:
-          'Шанс критического удара +5% / +10% / +15%. Применение любого удара Отрешения мгновенно сокращает оставшийся откат всех Боевых искусств (кроме Архиумения) на 3,0 сек.',
+          'Шанс критического удара +15,0%. Применение умений отступника мгновенно сокращает время восстановления обычных умений (кроме Архиумений) на 3,0 сек.',
         highlight: true,
         critBonusPct: 15,
       },
       {
-        id: 'enl-primordial-energy',
-        category: 'enlightenment',
-        tier: 2,
-        name: { ru: 'Первозданная энергия' },
-        iconKey: 'enl-primordial-energy',
-        points: 5,
-        maxPoints: 5,
-        effect:
-          'Урон по врагам +4,0% (+0,8% за ур.) и набор энергии шэнь от Боевых искусств +5,0% (+1,0% за ур., итоговый множитель 472,5% от базового ки). Критически важен для 6-секундных циклов 333.',
-        highlight: true,
-      },
-      {
-        id: 'enl-blooming-convergence',
+        id: 'enl-sacred-balance',
         category: 'enlightenment',
         tier: 3,
-        name: { ru: 'Несокрушимость Отрешения' },
-        iconKey: 'enl-blooming-convergence',
+        name: { ru: 'Сакральное равновесие' },
+        iconKey: 'enl-sacred-balance',
         points: 3,
         maxPoints: 3,
+        pointCostPerRank: 8,
+        spentPoints: 24,
         effect:
-          'Урон Боевых искусств +25% / +37% / +50%. Во время применения «Шага», «Касания» и «Венца отступника» активирует «Несокрушимость» (−50% получаемого урона).',
-      },
-      {
-        id: 'enl-quintuple-equilibrium',
-        category: 'enlightenment',
-        tier: 4,
-        name: { ru: 'Возврат пяти начал' },
-        iconKey: 'enl-quintuple-equilibrium',
-        points: 3,
-        maxPoints: 3,
-        effect:
-          'Урон по врагам +3% / +9% / +15%. Урон «Шага отступника» +10%, «Касания отступника» +15%, «Венца отступника» +20%. Ускоряет переход в удары Отрешения сразу после Боевых искусств и уклонения.',
+          'Урон обычных умений +50,0%. Во время применения умений отступника накладывается «Сакральный щит», снижающий получаемый урон на 50,0%.',
         highlight: true,
       },
+      ...(sideNode === 'inner-source'
+        ? [
+            {
+              id: 'enl-inner-source',
+              category: 'enlightenment' as const,
+              tier: 3 as const,
+              name: { ru: 'Внутренний источник' },
+              iconKey: 'enl-inner-source',
+              points: 2,
+              maxPoints: 5,
+              pointCostPerRank: 2,
+              spentPoints: 4,
+              effect:
+                'Побочный узел (4 оч., остаток 1 очко): наносимый урон +1,6% (+0,8% за уровень), а обычные умения восстанавливают на 2,0% больше энергии шэнь.',
+            },
+          ]
+        : [
+            {
+              id: 'enl-three-stages',
+              category: 'enlightenment' as const,
+              tier: 4 as const,
+              name: { ru: 'Три ступени Отрешения' },
+              iconKey: 'enl-three-stages',
+              points: 2,
+              maxPoints: 5,
+              pointCostPerRank: 2,
+              spentPoints: 4,
+              effect:
+                'Побочный узел (4 оч., остаток 1 очко): 1-й сегмент шэнь даёт +1,2% урона обычных умений, 2-й снижает получаемый урон на 5,0%, 3-й усиливает умения отступника на +4,0%. Альтернатива — «Внутренний источник» 2/5.',
+            },
+          ]),
       {
-        id: 'enl-core-mastery',
+        id: 'enl-absolute-free-will',
         category: 'enlightenment',
         tier: 4,
-        name: { ru: 'Мастерство даньтяня' },
-        iconKey: 'enl-core-mastery',
-        points: 5,
-        maxPoints: 5,
+        name: { ru: 'Абсолют свободной воли' },
+        iconKey: 'enl-absolute-free-will',
+        points: 3,
+        maxPoints: 3,
+        pointCostPerRank: 8,
+        spentPoints: 24,
         effect:
-          'Дополнительный узел (до 5/5): от 1 звезды урон Боевых искусств +3,0%; от 2 звёзд получаемый урон −5,0%; на 3 звёздах урон ударов Отрешения +10,0%.',
+          'Наносимый урон +15,0%. Урон «Шага отступника» +10,0%, «Касания отступника» +15,0%, «Венца отступника» +20,0%. Ускоряет переходы в умения отступника после обычных умений и маневра.',
+        highlight: true,
       },
     ],
   };
 }
 
-function makeSaLeap(summary: string): ArkPassiveBranch {
+function makeRsLeap(
+  variant: 'peak-potential' | 'rapid-5' | 'rapid-4-divine',
+  summary: string,
+): ArkPassiveBranch {
+  const tier1Nodes: ArkPassiveNode[] = [
+    {
+      id: 'leap-unleashed-power',
+      category: 'leap',
+      tier: 1,
+      name: { ru: 'Несравненная сила' },
+      iconKey: 'leap-unleashed-power',
+      points: 5,
+      maxPoints: 5,
+      pointCostPerRank: 4,
+      spentPoints: 20,
+      effect: 'Урон Архиумения «Спирали Силы» повышается на 15,0% (+3,0% за уровень).',
+      highlight: true,
+    },
+  ];
+
+  if (variant === 'peak-potential') {
+    tier1Nodes.push(
+      {
+        id: 'leap-peak-potential',
+        category: 'leap',
+        tier: 1,
+        name: { ru: 'На пике возможностей' },
+        iconKey: 'leap-peak-potential',
+        points: 4,
+        maxPoints: 5,
+        pointCostPerRank: 4,
+        spentPoints: 16,
+        effect:
+          'При заполнении шкалы Архипробуждения на максимум время восстановления уже применённого Пробуждения сокращается на 40,0% (−10,0% за уровень). Альтернатива — «Стремительное восстановление» 4/5.',
+        highlight: true,
+      },
+      {
+        id: 'leap-divine-inspiration',
+        category: 'leap',
+        tier: 1,
+        name: { ru: 'Божественное вдохновение' },
+        iconKey: 'leap-divine-inspiration',
+        points: 2,
+        maxPoints: 5,
+        pointCostPerRank: 2,
+        spentPoints: 4,
+        effect:
+          'Время применения Архиумений сокращается на 8,0% (−4,0% за уровень), а их изнуряющий урон повышается на 20,0% (+10,0% за уровень).',
+      },
+    );
+  } else if (variant === 'rapid-5') {
+    tier1Nodes.push({
+      id: 'leap-rapid-recovery',
+      category: 'leap',
+      tier: 1,
+      name: { ru: 'Стремительное восстановление' },
+      iconKey: 'leap-rapid-recovery',
+      points: 5,
+      maxPoints: 5,
+      pointCostPerRank: 4,
+      spentPoints: 20,
+      effect:
+        'Время восстановления Архиумения «Спирали Силы» сокращается на 10,0% (−2,0% за уровень: с 50 до 45 сек до Сноровки и Силы). Вариант для ускорения анимации: 4/5 и «Божественное вдохновение» 2/5.',
+      cdrBonusPct: 10,
+    });
+  } else {
+    tier1Nodes.push(
+      {
+        id: 'leap-rapid-recovery',
+        category: 'leap',
+        tier: 1,
+        name: { ru: 'Стремительное восстановление' },
+        iconKey: 'leap-rapid-recovery',
+        points: 4,
+        maxPoints: 5,
+        pointCostPerRank: 4,
+        spentPoints: 16,
+        effect:
+          'Время восстановления Архиумения «Спирали Силы» сокращается на 8,0% (−2,0% за уровень).',
+        cdrBonusPct: 8,
+      },
+      {
+        id: 'leap-divine-inspiration',
+        category: 'leap',
+        tier: 1,
+        name: { ru: 'Божественное вдохновение' },
+        iconKey: 'leap-divine-inspiration',
+        points: 2,
+        maxPoints: 5,
+        pointCostPerRank: 2,
+        spentPoints: 4,
+        effect:
+          'Ускоряет применение «Спиралей Силы» на 8,0% и повышает их изнурение на 20,0%, упрощая встраивание в быстрый цикл 333.',
+      },
+    );
+  }
+
   return {
     totalPoints: 70,
+    maxBudget: 70,
+    summary,
+    nodes: [
+      ...tier1Nodes,
+      {
+        id: 'leap-blazing-stars',
+        category: 'leap',
+        tier: 2,
+        name: { ru: 'Пылающие звезды' },
+        iconKey: 'leap-blazing-stars',
+        points: 3,
+        maxPoints: 3,
+        pointCostPerRank: 10,
+        spentPoints: 30,
+        effect:
+          '«Спирали Силы» расходуют на 50,0% меньше энергии ки и применяются на 20,0% быстрее. В 3-й ступени Силы урон умения повышается на 75,0%.',
+        highlight: true,
+      },
+    ],
+  };
+}
+
+function makeSaLeap(summary: string, showOfMightAltNote: boolean): ArkPassiveBranch {
+  return {
+    totalPoints: 70,
+    maxBudget: 70,
     summary,
     nodes: [
       {
@@ -438,44 +537,39 @@ function makeSaLeap(summary: string): ArkPassiveBranch {
         iconKey: 'leap-unleashed-power',
         points: 5,
         maxPoints: 5,
-        effect:
-          'Урон Архиумения «Властная поступь» +15% (+3% за уровень).',
+        pointCostPerRank: 4,
+        spentPoints: 20,
+        effect: 'Урон Архиумения «Властная поступь» повышается на 15,0% (+3,0% за уровень).',
         highlight: true,
       },
       {
-        id: 'leap-release-potential',
+        id: 'leap-rapid-recovery',
         category: 'leap',
         tier: 1,
-        name: { ru: 'Раскрытие потенциала' },
-        iconKey: 'leap-release-potential',
+        name: { ru: 'Стремительное восстановление' },
+        iconKey: 'leap-rapid-recovery',
         points: 5,
         maxPoints: 5,
+        pointCostPerRank: 4,
+        spentPoints: 20,
         effect:
-          'Перезарядка «Властной поступи» −10% (−2% за уровень: с 80 сек до 72 сек до Сноровки) для синхронизации цикла.',
+          'Время восстановления «Властной поступи» сокращается на 10,0% (с 80 до 72 сек до Сноровки). Альтернатива: 4/5 и «Божественное вдохновение» 2/5 (−8% времени применения).',
         cdrBonusPct: 10,
       },
       {
         id: 'leap-sky-walk',
         category: 'leap',
         tier: 2,
-        name: { ru: 'Поступь пустоты' },
+        name: { ru: 'Небесный шаг' },
         iconKey: 'leap-sky-walk',
         points: 3,
         maxPoints: 3,
-        effect:
-          'Ключевой узел Т2 для «Властной поступи»: каждый удар Отрешения сокращает перезарядку «Властной поступи» на 4,0 сек (−12 сек за серию из 3 ударов), ускоряя анимацию и фиксируя ритм.',
+        pointCostPerRank: 10,
+        spentPoints: 30,
+        effect: showOfMightAltNote
+          ? '«Властная поступь» становится направленным прыжком сквозь цели на 8 м (+60,0% урона второго удара), а каждое умение отступника режет её КД на 4,0 сек (−12 сек за серию). Альтернатива — «Демонстрация могущества» 3/3 (+75% урона и +1 500 шэнь).'
+          : '«Властная поступь» становится направленным прыжком сквозь цели на 8 м (+60,0% урона второго удара), а «Шаг», «Касание» и «Венец отступника» сокращают её КД на 4,0 сек каждый.',
         highlight: true,
-      },
-      {
-        id: 'leap-transcendent-power',
-        category: 'leap',
-        tier: 1,
-        name: { ru: 'Запредельная мощь' },
-        iconKey: 'leap-transcendent-power',
-        points: 3,
-        maxPoints: 5,
-        effect:
-          'Усиливает Архипробуждение «Сметающие потоки» за счёт свободных очков Прогресса.',
       },
     ],
   };
@@ -483,102 +577,132 @@ function makeSaLeap(summary: string): ArkPassiveBranch {
 
 export const ARK_PASSIVE_TREES: Record<`${SpecId}-${CoreId}`, ArkPassiveTreeData> = {
   'rs-111': {
-    evolution: makeRsEvolution({
-      critPts: 7,
-      swiftPts: 3,
+    evolution: makeEvolution({
+      spec: 'rs',
+      specPts: 30,
+      critPts: 6,
+      swiftPts: 4,
       keenSensePts: 2,
       limitBreakPts: 1,
+      optimizedTrainingPts: 0,
+      tier4Main: 'master-strike',
       summary:
-        'Экспансия 140 оч. (40 Т1 + 30 Т2 + 40 Т3 + 30 Т4): приоритет шанса крита для стабильного крита «Абсолютной Силы» с сохранением 2–4 оч. в Сноровке, так как ядра 111 не режут КД обычных умений.',
+        '140 / 140 оч. (Ст.1: 40, Ст.2: 30, Ст.3: 20, Ст.4: 20, Ст.5: 30): 30 Мастерства, 6 Смертоносности и 4 Сноровки (при 10-х камнях КД можно сместить к 9/1) с упором на надёжный крит «Абсолютной Силы».',
     }),
     enlightenment: makeRsEnlightenment(
-      'Становление 101 оч.: полная ветка «Воплощение Силы» с максимальным усилением 3-й ступени Силы, Пробуждения «Абсолютная Сила» (+40% от Т3) и срезом −50% КД в Усталости.',
+      '100 / 101 оч. (остаток 1 очко): полная ветка «Воплощение Силы» (96 оч.) и 2 уровня «Точечных ударов» (4 оч.) ради максимального урона «Абсолютной Силы» и быстрого выхода из Усталости.',
     ),
     leap: makeRsLeap(
-      false,
-      'Прогресс 70 оч.: «Раскрытие потенциала» 5/5 (−10% КД), «Адаптация ступени» 3/3 на «Спирали Силы» и остаток очков в «Запредельную мощь» для «Творца звезд».',
+      'peak-potential',
+      '70 / 70 оч.: «На пике возможностей» 4/5 (−40% КД Пробуждения при заполнении Архипробуждения), «Божественное вдохновение» 2/5 и «Пылающие звезды» 3/3.',
     ),
   },
   'rs-222': {
-    evolution: makeRsEvolution({
+    evolution: makeEvolution({
+      spec: 'rs',
+      specPts: 30,
       critPts: 8,
       swiftPts: 2,
-      keenSensePts: 2,
-      limitBreakPts: 1,
+      keenSensePts: 1,
+      limitBreakPts: 2,
+      optimizedTrainingPts: 0,
+      tier4Main: 'master-strike',
       summary:
-        'Экспансия 140 оч. (40 Т1 + 30 Т2 + 40 Т3 + 30 Т4): 30 Мастерства + 8 Смертоносности + 2 Сноровки под 9-е камни КД (6/4 при 8-х, 10/0 при 10-х). Ядро «Излучение ки» дополнительно режет КД трёх лучей на 0,5 сек.',
+        '140 / 140 оч. (Ст.1–Ст.5): 30 Мастерства, 8 Смертоносности и 2 Сноровки под 9-е самоцветы КД. «Исключительный дар» 2/3 и «Мастерский удар» усиливают всю тройку Умений Силы.',
     }),
     enlightenment: makeRsEnlightenment(
-      'Становление 101 оч.: полная ветка «Воплощение Силы» — идеальная синергия с 3-цикловым ритмом «Сметающей волны», «Нити смерти» и «Кармической бури».',
+      '100 / 101 оч. (остаток 1 очко): базовая ветка «Воплощение Силы» (96 оч.) и «Точечные удары» 2/5 (+6,4% КУ) для ровного двухзалпового цикла «Излучения ки».',
     ),
     leap: makeRsLeap(
-      false,
-      'Прогресс 70 оч.: «Несравненная сила» 5/5, «Раскрытие потенциала» 5/5 (−10% КД) и «Адаптация ступени» 3/3 для ровного встраивания Архиумения в окно Силы.',
+      'rapid-5',
+      '70 / 70 оч.: «Несравненная сила» 5/5, «Стремительное восстановление» 5/5 (−10% КД) и «Пылающие звезды» 3/3 (+75% урона «Спиралей Силы» в 3-й ступени).',
     ),
   },
   'rs-333': {
-    evolution: makeRsEvolution({
-      critPts: 9,
-      swiftPts: 1,
-      keenSensePts: 1,
-      limitBreakPts: 2,
+    evolution: makeEvolution({
+      spec: 'rs',
+      specPts: 30,
+      critPts: 0,
+      swiftPts: 10,
+      keenSensePts: 2,
+      limitBreakPts: 0,
+      optimizedTrainingPts: 1,
+      tier4Main: 'master-strike',
       summary:
-        'Экспансия 140 оч. (40 Т1 + 30 Т2 + 40 Т3 + 30 Т4): минимальная потребность в Сноровке (0–2 оч.) благодаря срезу −1,5 сек КД «Алой хризантемы» и −0,4 сек «Мерцающего шага». Максимум вложений в Смертоносность и «Исключительный дар».',
+        '140 / 140 оч. (Ст.1–Ст.5): 30 Мастерства и 10 Сноровки плюс «Изнурительные тренировки» 1/2 ради сверхбыстрых откатов Хризантемы и вспышек; шанс крита закрывают «Взрывной натиск», «Отточенные рефлексы» и «Мастерский удар».',
     }),
     enlightenment: makeRsEnlightenment(
-      'Становление 101 оч.: полная ветка «Воплощение Силы» с максимальным упором на критический урон Умений Силы для связки «Алой хризантемы» и «Тройной вспышки».',
+      '100 / 101 оч. (остаток 1 очко): полная ветка «Воплощение Силы» (96 оч.) и «Точечные удары» 2/5 (+6,4% КУ) под постоянный спам «Алой хризантемы» и «Тройной вспышки».',
     ),
     leap: makeRsLeap(
-      true,
-      'Прогресс 70 оч.: «Раскрытие потенциала» 5/5 (−10% КД) и замена «Адаптации ступени» на «Финальный удар» 3/3 благодаря профициту +500 ки от ядра «Упоение мощью».',
+      'rapid-4-divine',
+      '70 / 70 оч.: «Несравненная сила» 5/5, «Стремительное восстановление» 4/5, «Божественное вдохновение» 2/5 (−8% времени применения) и «Пылающие звезды» 3/3.',
     ),
   },
   'eo-111': {
-    evolution: makeSaEvolution({
-      swiftPts: 30,
+    evolution: makeEvolution({
+      spec: 'eo',
+      specPts: 0,
       critPts: 10,
-      keenSensePts: 2,
-      limitBreakPts: 1,
+      swiftPts: 30,
+      keenSensePts: 1,
+      limitBreakPts: 2,
+      optimizedTrainingPts: 0,
+      tier4Main: 'exultation',
       summary:
-        'Экспансия 140 оч. (40 Т1 + 30 Т2 + 40 Т3 + 30 Т4): Сноровка 30 / Смертоносность 10, «Отточенные рефлексы» 2/2 и «Ураганная скорость» 2/2 для компенсации темпа набора энергии шэнь в 111.',
+        '140 / 140 оч. (Ст.1–Ст.5): 30 Сноровки и 10 Смертоносности с «Ликованием» 1/1 и «Сокрушением» 1/1 для стабильного урона обычных умений и быстрого набора шэнь.',
     }),
     enlightenment: makeSaEnlightenment(
-      'Становление 101 оч.: полная ветка «Путь Отрешения» (+15% крита и −3,0 сек КД Боевых искусств от Т2 «Мастерство Отрешения») с упором на «Первозданную энергию» 5/5.',
+      'inner-source',
+      '100 / 101 оч. (остаток 1 очко): «Путь Отрешения» 1/1, «Круговорот шэнь» 3/3 (−3,0 сек КД обычных умений), «Сакральное равновесие» 3/3, «Абсолют свободной воли» 3/3 и «Внутренний источник» 2/5.',
     ),
     leap: makeSaLeap(
-      'Прогресс 70 оч.: «Раскрытие потенциала» 5/5 (−10% КД) и «Поступь пустоты» 3/3 (−4,0 сек за каждый удар Отрешения) держат «Властную поступь» в каждом цикле.',
+      '70 / 70 оч.: «Несравненная сила» 5/5, «Стремительное восстановление» 5/5 и «Небесный шаг» 3/3 (−4,0 сек КД за каждый удар отступника).',
+      true,
     ),
   },
   'eo-222': {
-    evolution: makeSaEvolution({
-      swiftPts: 25,
-      critPts: 15,
-      keenSensePts: 0,
-      limitBreakPts: 3,
+    evolution: makeEvolution({
+      spec: 'eo',
+      specPts: 0,
+      critPts: 10,
+      swiftPts: 30,
+      keenSensePts: 1,
+      limitBreakPts: 2,
+      optimizedTrainingPts: 0,
+      tier4Main: 'exultation',
       summary:
-        'Экспансия 140 оч. (40 Т1 + 30 Т2 + 40 Т3 + 30 Т4): благодаря срезу −5% КД Боевых искусств от Солнца на 17 оч., 4–6 очков Сноровки переливаются в Смертоносность (25/15), а Т2 переводится в «Исключительный дар» 3/3 (+30% экспансивного урона).',
+        '140 / 140 оч. (Ст.1–Ст.5): 30 Сноровки и 10 Смертоносности (в Ст.2 также популярен вариант «Исключительный дар» 1/3 и «Изнурительные тренировки» 2/2) плюс «Ликование» 1/1 под критический удар «Венца отступника».',
     }),
     enlightenment: makeSaEnlightenment(
-      'Становление 101 оч.: максимальное усиление всех трёх ударов Отрешения («Шаг», «Касание», «Венец отступника»), формирующих более 50% общего урона сборки, плюс +15% крита и −3,0 сек КД от Т2.',
+      'three-stages',
+      '100 / 101 оч. (остаток 1 очко): полная ветка «Путь Отрешения» (96 оч.) и «Три ступени Отрешения» 2/5 (+4,0% урона умений отступника на 3 сегментах шэнь).',
     ),
     leap: makeSaLeap(
-      'Прогресс 70 оч.: «Раскрытие потенциала» 5/5 (−10% КД) и «Поступь пустоты» 3/3 (−12 сек за серию из 3 ударов Отрешения) синхронизируют «Властную поступь» с циклом.',
+      '70 / 70 оч.: «Несравненная сила» 5/5, «Стремительное восстановление» 5/5 и «Небесный шаг» 3/3 (−12 сек КД за полную серию из 3 ударов отступника).',
+      true,
     ),
   },
   'eo-333': {
-    evolution: makeSaEvolution({
-      swiftPts: 30,
+    evolution: makeEvolution({
+      spec: 'eo',
+      specPts: 0,
       critPts: 10,
-      keenSensePts: 2,
+      swiftPts: 30,
+      keenSensePts: 0,
       limitBreakPts: 1,
+      optimizedTrainingPts: 2,
+      tier4Main: 'exultation',
       summary:
-        'Экспансия 140 оч. (40 Т1 + 30 Т2 + 40 Т3 + 30 Т4): строго Сноровка 30 / Смертоносность 10 без переливов — 1 800–1 850+ Сноровки необходимы для жёсткого 6-секундного ритма «Печати Двух Начал» и ударов Отрешения.',
+        '140 / 140 оч. (Ст.1–Ст.5): строго 30 Сноровки, 10 Смертоносности и «Изнурительные тренировки» 2/2 (−8% КД) для безотказного 6-секундного ритма «Печати Двух Начал».',
     }),
     enlightenment: makeSaEnlightenment(
-      'Становление 101 оч.: полная ветка «Путь Отрешения» (+15% крита и −3,0 сек КД от Т2 «Мастерство Отрешения») и «Первозданная энергия» 5/5 (+5% шэнь) для своевременного набора 10 000 / 20 000 / 30 000 шэнь.',
+      'inner-source',
+      '100 / 101 оч. (остаток 1 очко): полная ветка «Путь Отрешения» (96 оч.) и «Внутренний источник» 2/5 (+1,6% урона и +2,0% набора шэнь) для быстрого выхода на 10 000 / 20 000 / 30 000 шэнь.',
     ),
     leap: makeSaLeap(
-      'Прогресс 70 оч.: «Раскрытие потенциала» 5/5 (−10% КД) и «Поступь пустоты» 3/3 (−4,0 сек за каждый удар Отрешения) позволяют вплетать «Властную поступь» (+3 492 шэнь) между окнами.',
+      '70 / 70 оч.: «Несравненная сила» 5/5, «Стремительное восстановление» 5/5 и «Небесный шаг» 3/3 для регулярного вплетения «Властной поступи» (+3 492 шэнь).',
+      false,
     ),
   },
 };

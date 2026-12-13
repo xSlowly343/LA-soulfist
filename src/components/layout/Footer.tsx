@@ -1,8 +1,9 @@
+import type { MouseEvent } from 'react';
 import { BookOpen } from 'lucide-react';
 import { CORE_OPTIONS, useGuide } from '@/context/GuideContext';
 import type { CoreId, SpecId } from '@/types/soulfist';
 import { GameIcon } from './GameIcon';
-import { NAV_SECTIONS } from './Navbar';
+import { NAV_SECTIONS, scrollToGuideSection } from './Navbar';
 
 export interface FooterProps {
   onOpenGlossary: () => void;
@@ -13,14 +14,22 @@ export function Footer({ onOpenGlossary }: FooterProps) {
 
   const handleQuickBuild = (nextSpec: SpecId, nextCore: CoreId) => {
     selectBuild(nextSpec, nextCore);
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+  };
+
+  const handleFooterSectionClick = (
+    event: MouseEvent<HTMLAnchorElement>,
+    sectionId: string,
+  ) => {
+    event.preventDefault();
+    scrollToGuideSection(sectionId, spec, core);
   };
 
   return (
-    <footer className="border-t border-[var(--color-rule)] bg-[var(--color-paper-2)]">
-      <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:py-8">
+    <footer
+      id="guide-footer"
+      className="border-t border-[var(--color-rule)] bg-[var(--color-paper-2)]"
+    >
+      <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:py-8 2xl:max-w-[1520px]">
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.8fr)_minmax(0,1.05fr)]">
           {/* Guide info & disclaimer */}
           <div>
@@ -47,7 +56,7 @@ export function Footer({ onOpenGlossary }: FooterProps) {
             </p>
           </div>
 
-          {/* Section quick anchors */}
+          {/* Section quick anchors (preserve active spec & core on click) */}
           <nav aria-label="Навигация по разделам в подвале">
             <p className="font-display-anikka text-base font-semibold text-[var(--color-ink)]">
               Разделы
@@ -56,7 +65,8 @@ export function Footer({ onOpenGlossary }: FooterProps) {
               {NAV_SECTIONS.map((item) => (
                 <li key={item.id}>
                   <a
-                    href={`#${item.id}`}
+                    href={`#${spec}-${core}/${item.id}`}
+                    onClick={(e) => handleFooterSectionClick(e, item.id)}
                     className="inline-block py-1 text-[var(--color-ink-2)] transition-colors duration-[var(--dur-short)] hover:text-[var(--color-accent)]"
                   >
                     {item.label}

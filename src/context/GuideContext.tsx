@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -39,9 +40,9 @@ function isCoreId(value: string | null | undefined): value is CoreId {
   return Boolean(value && (VALID_CORES as readonly string[]).includes(value));
 }
 
-interface ParsedRouteState {
-  spec: SpecId;
-  core: CoreId;
+export interface ParsedRouteState {
+  spec?: SpecId;
+  core?: CoreId;
   section?: string;
 }
 
@@ -49,24 +50,25 @@ interface ParsedRouteState {
  * Разбирает URL-хэш и query-параметры для прямых ссылок на сборку:
  * - `#rs-111`, `#eo-333`, `#eo` (устаревшие `#rs-base` / `?core=base` переводятся на `111`)
  * - `#rs-111/rotations`
+ * - `#rotations` (возвращает `spec: undefined, core: undefined, section: 'rotations'`,
+ *   чтобы переход по якорной ссылке НИКОГДА не сбрасывал выбранную сборку!)
  * - `?spec=eo&core=222`
  */
-function parseUrlState(): ParsedRouteState {
-  const defaults: ParsedRouteState = {
-    spec: 'rs',
-    core: '111',
-  };
-
+export function parseUrlState(): ParsedRouteState {
   if (typeof window === 'undefined') {
-    return defaults;
+    return {};
   }
 
   const params = new URLSearchParams(window.location.search);
   const querySpec = params.get('spec')?.toLowerCase();
   const queryCore = params.get('core')?.toLowerCase();
 
-  let spec: SpecId = isSpecId(querySpec) ? querySpec : defaults.spec;
-  let core: CoreId = isCoreId(queryCore) ? queryCore : defaults.core;
+  let spec: SpecId | undefined = isSpecId(querySpec) ? querySpec : undefined;
+  let core: CoreId | undefined = isCoreId(queryCore)
+    ? queryCore
+    : queryCore === 'base'
+      ? '111'
+      : undefined;
   let section: string | undefined;
 
   const rawHash = window.location.hash.replace(/^#/, '').trim().toLowerCase();
@@ -102,6 +104,19 @@ function buildHashString(spec: SpecId, core: CoreId, section?: string): string {
   return section ? `${base}/${section}` : base;
 }
 
+function scrollElementIntoViewSafe(sectionId: string): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const el = document.getElementById(sectionId);
+  if (!el) return;
+  const reducedMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView({
+    behavior: reducedMotion ? 'auto' : 'smooth',
+    block: 'start',
+  });
+}
+
 export interface GuideContextValue {
   spec: SpecId;
   core: CoreId;
@@ -110,6 +125,8 @@ export interface GuideContextValue {
   setSpec: (spec: SpecId) => void;
   setCore: (core: CoreId) => void;
   selectBuild: (spec: SpecId, core: CoreId) => void;
+  /** Плавно переходит к разделу, сохраняя активные стойку и ядра в URL без сброса сборки */
+  navigateToSection: (sectionId: string) => void;
   /** Возвращает чисто русское официальное название термина */
   formatTerm: (name: LocalizedName) => string;
   /** Совместимость со старыми вызовами: в чисто русской версии всегда undefined */
@@ -123,9 +140,21 @@ const GuideContext = createContext<GuideContextValue | null>(null);
 export function GuideProvider({ children }: { children: ReactNode }) {
   const initialRoute = useMemo(() => parseUrlState(), []);
 
-  const [spec, setSpecState] = useState<SpecId>(initialRoute.spec);
-  const [core, setCoreState] = useState<CoreId>(initialRoute.core);
+  const [spec, setSpecState] = useState<SpecId>(initialRoute.spec ?? 'rs');
+  const [core, setCoreState] = useState<CoreId>(initialRoute.core ?? '111');
   const [iconManifest, setIconManifest] = useState<IconManifest | null>(null);
+
+  const specRef = useRef<SpecId>(spec);
+  const coreRef = useRef<CoreId>(core);
+  const lastSectionRef = useRef<string | undefined>(initialRoute.section);
+
+  useEffect(() => {
+    specRef.current = spec;
+  }, [spec]);
+
+  useEffect(() => {
+    coreRef.current = core;
+  }, [core]);
 
   useEffect(() => {
     let active = true;
@@ -143,40 +172,70 @@ export function GuideProvider({ children }: { children: ReactNode }) {
     document.documentElement.setAttribute('data-spec', spec);
   }, [spec]);
 
-  const syncUrlHash = useCallback((nextSpec: SpecId, nextCore: CoreId) => {
-    if (typeof window === 'undefined') return;
-    const currentHash = window.location.hash.replace(/^#/, '');
-    const slashIdx = currentHash.indexOf('/');
-    const existingSection =
-      slashIdx > -1 ? currentHash.slice(slashIdx + 1) : undefined;
+  const syncUrlHash = useCallback(
+    (nextSpec: SpecId, nextCore: CoreId, explicitSection?: string) => {
+      if (typeof window === 'undefined') return;
+      const parsed = parseUrlState();
+      const sectionToKeep =
+        explicitSection !== undefined ? explicitSection : parsed.section;
+      const nextHash = buildHashString(nextSpec, nextCore, sectionToKeep);
+      const nextUrl = `${window.location.pathname}${window.location.search}${nextHash}`;
+      if (window.location.hash !== nextHash) {
+        window.history.replaceState(null, '', nextUrl);
+      }
+      lastSectionRef.current = sectionToKeep;
+    },
+    [],
+  );
 
-    const nextHash = buildHashString(nextSpec, nextCore, existingSection);
-    const nextUrl = `${window.location.pathname}${window.location.search}${nextHash}`;
-    if (window.location.hash !== nextHash) {
-      window.history.replaceState(null, '', nextUrl);
-    }
-  }, []);
-
+  // На первом рендере нормализуем URL-хэш, сохраняя указанный раздел
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const currentHash = window.location.hash.replace(/^#/, '');
-    if (
-      !currentHash ||
-      /^(rs|eo)(?:[-_](base|111|222|333))?(\/.*)?$/i.test(currentHash) ||
-      /^base(\/.*)?$/i.test(currentHash)
-    ) {
-      syncUrlHash(spec, core);
+    syncUrlHash(specRef.current, coreRef.current, initialRoute.section);
+    if (initialRoute.section) {
+      const targetSection = initialRoute.section;
+      window.requestAnimationFrame(() => {
+        scrollElementIntoViewSafe(targetSection);
+      });
     }
-  }, [spec, core, syncUrlHash]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const handleHashChange = () => {
       const parsed = parseUrlState();
-      setSpecState(parsed.spec);
-      setCoreState(parsed.core);
-      if (parsed.section) {
-        const el = document.getElementById(parsed.section);
-        el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const hasExplicitBuild = parsed.spec !== undefined || parsed.core !== undefined;
+
+      const nextSpec = parsed.spec ?? specRef.current;
+      const nextCore = parsed.core ?? coreRef.current;
+
+      if (parsed.spec !== undefined) {
+        specRef.current = parsed.spec;
+        setSpecState(parsed.spec);
+      }
+      if (parsed.core !== undefined) {
+        coreRef.current = parsed.core;
+        setCoreState(parsed.core);
+      }
+
+      const prevSection = lastSectionRef.current;
+      const sectionChanged = Boolean(parsed.section && parsed.section !== prevSection);
+      lastSectionRef.current = parsed.section;
+
+      // Если пользователь перешёл по простому якорю `#rotations`, закрепляем текущую сборку в URL
+      if (!hasExplicitBuild && parsed.section) {
+        const normalizedHash = buildHashString(nextSpec, nextCore, parsed.section);
+        const normalizedUrl = `${window.location.pathname}${window.location.search}${normalizedHash}`;
+        if (window.location.hash !== normalizedHash) {
+          window.history.replaceState(null, '', normalizedUrl);
+        }
+        scrollElementIntoViewSafe(parsed.section);
+        return;
+      }
+
+      // Скроллим ТОЛЬКО если сменился раздел, но никогда при одной смене spec/core
+      if (parsed.section && sectionChanged) {
+        scrollElementIntoViewSafe(parsed.section);
       }
     };
 
@@ -186,25 +245,39 @@ export function GuideProvider({ children }: { children: ReactNode }) {
 
   const setSpec = useCallback(
     (nextSpec: SpecId) => {
+      specRef.current = nextSpec;
       setSpecState(nextSpec);
-      syncUrlHash(nextSpec, core);
+      syncUrlHash(nextSpec, coreRef.current);
     },
-    [core, syncUrlHash],
+    [syncUrlHash],
   );
 
   const setCore = useCallback(
     (nextCore: CoreId) => {
+      coreRef.current = nextCore;
       setCoreState(nextCore);
-      syncUrlHash(spec, nextCore);
+      syncUrlHash(specRef.current, nextCore);
     },
-    [spec, syncUrlHash],
+    [syncUrlHash],
   );
 
   const selectBuild = useCallback(
     (nextSpec: SpecId, nextCore: CoreId) => {
+      specRef.current = nextSpec;
+      coreRef.current = nextCore;
       setSpecState(nextSpec);
       setCoreState(nextCore);
       syncUrlHash(nextSpec, nextCore);
+    },
+    [syncUrlHash],
+  );
+
+  const navigateToSection = useCallback(
+    (sectionId: string) => {
+      const cleanId = sectionId.replace(/^#/, '').trim();
+      if (!cleanId) return;
+      syncUrlHash(specRef.current, coreRef.current, cleanId);
+      scrollElementIntoViewSafe(cleanId);
     },
     [syncUrlHash],
   );
@@ -238,6 +311,7 @@ export function GuideProvider({ children }: { children: ReactNode }) {
       setSpec,
       setCore,
       selectBuild,
+      navigateToSection,
       formatTerm,
       getSecondaryTerm,
       getShareUrl,
@@ -249,6 +323,7 @@ export function GuideProvider({ children }: { children: ReactNode }) {
       setSpec,
       setCore,
       selectBuild,
+      navigateToSection,
       formatTerm,
       getSecondaryTerm,
       getShareUrl,

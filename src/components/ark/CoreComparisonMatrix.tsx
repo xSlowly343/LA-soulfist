@@ -35,34 +35,34 @@ interface MetricDefinition {
 const METRICS: readonly MetricDefinition[] = [
   {
     key: 'burstRating',
-    label: 'Пик урона',
-    fullLabel: 'Пиковый урон в короткое окно',
+    label: 'Взрывной урон',
+    fullLabel: 'Взрывной урон в короткое окно',
   },
   {
     key: 'sustainRating',
-    label: 'Стабильность',
-    fullLabel: 'Стабильный урон в затяжном бою',
+    label: 'Ровный урон',
+    fullLabel: 'Ровный урон в затяжном бою',
   },
   {
     key: 'difficultyRating',
     label: 'Сложность',
-    fullLabel: 'Сложность исполнения ротации',
+    fullLabel: 'Сложность ротации',
     isCautionMetric: true,
   },
   {
     key: 'timingSensitivity',
-    label: 'Окна боя',
-    fullLabel: 'Зависимость от окон урона и перефаз босса',
+    label: 'Требования к бою',
+    fullLabel: 'Чувствительность к переходам фаз и движению босса',
     isCautionMetric: true,
   },
   {
     key: 'mobilityRating',
     label: 'Мобильность',
-    fullLabel: 'Мобильность и свобода позиционирования',
+    fullLabel: 'Мобильность и удобство перемещения',
   },
   {
     key: 'utilityRating',
-    label: 'Полезность',
+    label: 'Помощь рейду',
     fullLabel: 'Изнурение, разрушение и контратаки',
   },
 ] as const;
@@ -174,9 +174,9 @@ export function CoreComparisonMatrix({
     <section
       id="cores"
       aria-labelledby="cores-heading"
-      className="mx-auto max-w-[1360px] px-4 py-[var(--space-lg)] sm:px-6"
+      className="mx-auto max-w-[1360px] px-4 py-[var(--space-lg)] sm:px-6 2xl:max-w-[1520px]"
     >
-      {/* Компактный однострочный заголовок и переключатель охвата */}
+      {/* Однострочный заголовок и переключатель сборок */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2
           id="cores-heading"
@@ -187,7 +187,7 @@ export function CoreComparisonMatrix({
 
         <div
           role="tablist"
-          aria-label="Охват сравнения сборок"
+          aria-label="Выбор сборок для сравнения"
           className="inline-flex w-fit shrink-0 items-center rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-[3px]"
         >
           {(
@@ -241,7 +241,7 @@ export function CoreComparisonMatrix({
       >
         {visibleBuilds.length === 0 ? (
           <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-sm text-ink-2">
-            Нет сборок для отображения.
+            Сборки не найдены.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
@@ -347,7 +347,7 @@ export function CoreComparisonMatrix({
                           className="flex items-center gap-2"
                           title={metric.fullLabel}
                         >
-                          <span className="w-[88px] shrink-0 text-xs text-ink-2">
+                          <span className="w-[112px] shrink-0 whitespace-nowrap text-xs text-ink-2">
                             {metric.label}
                           </span>
                           <div
@@ -407,8 +407,8 @@ export function CoreComparisonMatrix({
         )}
 
         <p className="mt-2.5 text-xs text-ink-muted">
-          Для «Сложности» и «Окон боя» более высокий балл означает более строгие требования к
-          исполнению.
+          Для «Сложности» и «Требований к бою» более высокая оценка означает более строгие условия в
+          рейде.
         </p>
       </div>
     </section>
