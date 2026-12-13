@@ -1,0 +1,581 @@
+import type { SpecId, SpecProfile } from '@/types/soulfist';
+
+export const SPEC_PROFILES: Record<SpecId, SpecProfile> = {
+  rs: {
+    id: 'rs',
+    name: {
+      ru: 'Воплощение Силы',
+      en: 'Robust Spirit',
+      slang: 'RS / РС',
+      kr: '역천지체',
+      note: 'Официальное название ветки Становления в Lost Ark RU (Codex ID 257).',
+    },
+    shortLabel: 'RS',
+    archetype: 'Бурст через 3-ю ступень Силы (Мастерство)',
+    bannerArtPath: './art/stance-rs.jpg',
+    accentHex: '#d95f43',
+    summary:
+      'Взрывная специализация на Мастерстве с мгновенным входом в 3-ю ступень Силы на 200 секунд. Каждое Умение Силы тратит 20 секунд бюджета взамен на повышенный урон, а в фазе Усталости Обычные умения сокращают откат на 3.5% за каждый каст.',
+    identityMechanic:
+      'Ветка пропускает 1-ю и 2-ю ступени Силы: нажатие Z мгновенно включает 3-ю ступень Силы с динамическим бюджетом 200 секунд (+60% урона, +15% скорости атаки, -20% КД, +300% регена ки). Пассивное течение времени почти не наказывает за перебежки, но каждое Умение Силы списывает 20 секунд таймера за +15% бонусного урона. После завершения или ручной отмены клавишей X наступает Усталость (50 сек базово), которая активно сокращается на 3.5% за каждое применённое Обычное умение.',
+    strengths: [
+      'Один из сильнейших сфокусированных бурстов в коротких рейдовых окнах и под баффы саппорта',
+      'Гибкий 200-секундный бюджет 3-й ступени Силы больше не сгорает на коротких прыжках босса',
+      'Три кардинально разных стиля через Созвездия А.Р.К.: Бомба (111), Три луча (222) и Хризантема с Тройной вспышкой (333)',
+      'Высокий вклад в изнурение и разрушение за счёт Сметающей волны, Нити смерти и Кармической бури',
+      'Штраф Карающей длани (-10% скорости атаки) комфортно перекрывается +15% скорости атаки от 3-й ступени Силы',
+    ],
+    weaknesses: [
+      'В фазе Усталости урон проседает — требуется активный спам Обычных умений для быстрого возврата в Силу',
+      'Нужно соблюдать баланс энергии ки (чередовать Умения Силы и Обычные умения) до сборки ядер RS 333',
+      'В сборке RS 111 промах Абсолютной Силой по уходящему боссу критически снижает итоговый ДПС',
+      'Высокие требования к уровню Самоцветов предвечного огня (КД) и балансу Смертоносности со Сноровкой',
+    ],
+    hypePhases: [
+      {
+        level: 0,
+        name: {
+          ru: 'Обычное состояние',
+          en: 'Hype 0 (Neutral)',
+          slang: 'Без хайпа',
+          kr: '기본 상태',
+        },
+        durationLabel: 'Неограниченно',
+        attackPowerBonusPct: 0,
+        attackSpeedBonusPct: 0,
+        cdrBonusPct: 0,
+        kiRegenBonusPct: 0,
+        kiPoolBehavior:
+          'Базовый пул 1000 ед. энергии ки. Обычные умения копят ки и стакают Адреналин перед входом в 3-ю ступень Силы.',
+        accentColor: 'var(--hype-0)',
+        tacticalUsage:
+          'Используйте для разогрева 4–6 стаков Адреналина через Мерцающий шаг и Взмах Богомола перед активацией Z.',
+      },
+      {
+        level: 1,
+        name: {
+          ru: '1-я ступень Силы',
+          en: 'Hype Stage 1',
+          slang: 'Хайп 1 (пропускается в RS)',
+          kr: '금강선공 1단계',
+        },
+        durationLabel: '40 сек (базовая, недоступна в RS)',
+        durationSec: 40,
+        recoveryLabel: 'Усталость 10 сек',
+        attackPowerBonusPct: 10,
+        attackSpeedBonusPct: 5,
+        cdrBonusPct: 10,
+        kiRegenBonusPct: 50,
+        kiPoolBehavior:
+          'Базовая стадия класса Ки-мастер. Ветка «Воплощение Силы» полностью пропускает 1-ю ступень ради мгновенного входа в 3-ю.',
+        accentColor: 'var(--hype-1)',
+        tacticalUsage:
+          'Недоступна при активном узле Становления «Воплощение Силы» — при нажатии Z персонаж сразу переходит на 3-ю ступень.',
+      },
+      {
+        level: 2,
+        name: {
+          ru: '2-я ступень Силы',
+          en: 'Hype Stage 2',
+          slang: 'Хайп 2 (пропускается в RS)',
+          kr: '금강선공 2단계',
+        },
+        durationLabel: '40 сек (базовая, недоступна в RS)',
+        durationSec: 40,
+        recoveryLabel: 'Усталость 20 сек',
+        attackPowerBonusPct: 25,
+        attackSpeedBonusPct: 10,
+        cdrBonusPct: 15,
+        kiRegenBonusPct: 100,
+        kiPoolBehavior:
+          'Промежуточная базовая стадия класса. Ветка «Воплощение Силы» пропускает её вместе с 1-й ступенью.',
+        accentColor: 'var(--hype-2)',
+        tacticalUsage:
+          'Пропускается веткой RS — вы никогда не тратите время на разгон через промежуточные ступени.',
+      },
+      {
+        level: 3,
+        name: {
+          ru: '3-я ступень Силы (Бюджет 200 сек)',
+          en: 'Hype Stage 3 (200s Dynamic Budget)',
+          slang: 'Хайп 3 / Зетка',
+          kr: '금강선공 3단계',
+        },
+        durationLabel: '200 сек (-20 сек за Умение Силы)',
+        durationSec: 200,
+        recoveryLabel: 'Усталость 50 сек (до 25–30 сек со спамом Обычных)',
+        attackPowerBonusPct: 60,
+        attackSpeedBonusPct: 15,
+        cdrBonusPct: 20,
+        kiRegenBonusPct: 300,
+        kiPoolBehavior:
+          'Каждое Умение Силы списывает 20 сек бюджета за +15% бонусного урона (8–9 кастов за окно). В RS 333 попадание Тройной вспышкой возвращает +3 сек таймера.',
+        accentColor: 'var(--hype-3)',
+        tacticalUsage:
+          'Главное окно урона: обновите синергию Мерцающего шага (+6%), активируйте Z и чередуйте Умения Силы с Обычными умениями, удерживая ки выше нуля.',
+      },
+      {
+        level: 'exhaustion',
+        name: {
+          ru: 'Усталость',
+          en: 'Exhaustion / Recovery',
+          slang: 'Откат хайпа / Истощение',
+          kr: '운기조식',
+        },
+        durationLabel: '50 сек базово (~26–32 сек в бою)',
+        durationSec: 50,
+        recoveryLabel: 'Каждое Обычное умение снимает 3.5% остатка',
+        attackPowerBonusPct: 0,
+        attackSpeedBonusPct: 0,
+        cdrBonusPct: 0,
+        kiRegenBonusPct: 0,
+        kiPoolBehavior:
+          'Вход в 3-ю ступень заблокирован. После патча 16.09.2026 Мастерство больше не режет Усталость — сокращайте её активным спамом Обычных умений.',
+        accentColor: 'var(--hype-exhaustion)',
+        tacticalUsage:
+          'Не стойте в ожидании отката: применяйте Взмах Богомола, Мерцающий шаг, Нокаутирующий прием и Печать Двух Начал. Перед длинной кат-сценой отменяйте Хайп клавишей X заранее.',
+      },
+    ],
+    calculatorDefaults: {
+      spec: 'rs',
+      critStat: 450,
+      specializationStat: 1850,
+      swiftnessStat: 200,
+      critStatToPctFactor: 0.03578,
+      swiftnessToCdrFactor: 0.02147,
+      swiftnessToSpeedFactor: 0.01717,
+      hypeCdrByLevel: { 1: 10, 2: 15, 3: 20 },
+      hypeDurationSec: 200,
+      hypeRecoveryBaseSec: 50,
+      specScalingNotes:
+        'После патча 16.09.2026 Мастерство напрямую усиливает урон всех Умений Силы, множитель 3-й ступени Силы и Пробуждение «Абсолютная Сила». Длительность Усталости (50 сек базово) больше не зависит от Мастерства и сокращается на 3.5% за каждый каст Обычного умения. Ориентир по Сноровке: ~300 при 8-х камнях КД, ~200 при 9-х, 0–100 при 10-х (в RS 111 часто оставляют 150–250 Сноровки).',
+      critSources: [
+        {
+          id: 'adrenaline',
+          label: {
+            ru: 'Адреналин (6 стаков, Реликт 0/4)',
+            en: 'Adrenaline (6 stacks)',
+            slang: 'Адрен',
+          },
+          critPct: 14,
+          defaultEnabled: true,
+          note: 'Масштабируется реликтовыми книгами Т4: 14% / 15.5% / 17% / 18.5% / 20%.',
+        },
+        {
+          id: 'evo-keen-sense',
+          label: {
+            ru: 'Отточенные рефлексы (Экспансия T2 2/2)',
+            en: 'Keen Sense (Evo T2)',
+          },
+          critPct: 8,
+          defaultEnabled: true,
+          note: '+4% шанса крита за уровень (макс. +8%). В RS 333 иногда берётся 1/2 (+4%).',
+        },
+        {
+          id: 'enlightenment-rs',
+          label: {
+            ru: 'Внутренняя мощь (Становление T2 3/3)',
+            en: 'Internal Energy (Enlightenment T2)',
+            kr: '운기행공',
+          },
+          critPct: 10,
+          defaultEnabled: true,
+          note: '+10% шанса крита на 3-м уровне узла Становления.',
+        },
+        {
+          id: 'elixir-master',
+          label: {
+            ru: 'Сет эликсиров «Мастер»',
+            en: 'Master Elixir Set',
+          },
+          critPct: 7,
+          defaultEnabled: true,
+          note: '+7% шанса крита при активном эффекте сета «Мастер».',
+        },
+        {
+          id: 'party-crit',
+          label: {
+            ru: 'Партийная крит-синергия (1 слот)',
+            en: 'Party Crit Synergy',
+          },
+          critPct: 10,
+          defaultEnabled: true,
+          note: 'Стандартная синергия группы +10% (две синергии дают +20% и открывают Тупой шип).',
+        },
+        {
+          id: 'bracelet-crit',
+          label: {
+            ru: 'Браслет (Точность / Шанс крита)',
+            en: 'Bracelet Crit Line',
+          },
+          critPct: 5,
+          defaultEnabled: false,
+          note: 'Дополнительные 3.5–6.8% шанса крита с топового древнего браслета Т4.',
+        },
+        {
+          id: 'ring-crit',
+          label: {
+            ru: 'Кольца Т4 (линии шанса крита)',
+            en: 'T4 Ring Crit Lines',
+          },
+          critPct: 3.1,
+          defaultEnabled: false,
+          note: 'До +1.55% с каждого древнего кольца (итого до +3.1%).',
+        },
+      ],
+      trackedSkills: [
+        {
+          skillId: 'energy-blast',
+          name: { ru: 'Сметающая волна', en: 'Energy Blast', kr: '섬열파' },
+          iconKey: 'energy-blast',
+          baseCooldownSec: 24,
+          defaultCdGemLevel: 9,
+          note: 'Главный потоковый луч RS Base и RS 222. В 222 каждое Обычное умение снимает 0.5 сек КД.',
+        },
+        {
+          skillId: 'heavenly-spiral-palm',
+          name: {
+            ru: 'Кармическая буря',
+            en: 'Heavenly Spiral Palm',
+            kr: '천류나선장',
+          },
+          iconKey: 'heavenly-spiral-palm',
+          baseCooldownSec: 24,
+          defaultCdGemLevel: 9,
+          note: 'Заменила удалённую Мантру воздаяния. В RS 222 получает -0.5 сек КД от Обычных умений.',
+        },
+        {
+          skillId: 'tempest-blast',
+          name: { ru: 'Нить смерти', en: 'Tempest Blast', kr: '풍뢰일광포' },
+          iconKey: 'tempest-blast',
+          baseCooldownSec: 20,
+          defaultCdGemLevel: 9,
+          note: 'Дальний burst-выстрел с высоким изнурением. В RS 222 получает -0.5 сек КД от Обычных.',
+        },
+        {
+          skillId: 'force-orb',
+          name: { ru: 'Алая хризантема', en: 'Force Orb', kr: '기공장' },
+          iconKey: 'force-orb',
+          baseCooldownSec: 12,
+          defaultCdGemLevel: 9,
+          note: 'Ключевой снаряд RS 333: каждый прок «Предназначения» режет её КД ещё на 1.5 сек.',
+        },
+        {
+          skillId: 'energy-bullet',
+          name: { ru: 'Тройная вспышка', en: 'Energy Bullet', kr: '무공탄' },
+          iconKey: 'energy-bullet',
+          baseCooldownSec: 8,
+          defaultCdGemLevel: 9,
+          note: 'В RS 333 получает 2 заряда и +3 сек Хайпа за каждый хит — приоритет №1 на КД-камень.',
+        },
+        {
+          skillId: 'skysplitting-fist',
+          name: { ru: 'Взмах Богомола', en: 'Skysplitting Fist', kr: '단천벽력수' },
+          iconKey: 'skysplitting-fist',
+          baseCooldownSec: 18,
+          defaultCdGemLevel: 8,
+          note: 'Обычное умение: восстанавливает ки, режет Усталость (-3.5%) и КД лучей в RS 222.',
+        },
+        {
+          skillId: 'flash-step',
+          name: { ru: 'Мерцающий шаг', en: 'Flash Step', kr: '순보' },
+          iconKey: 'flash-step',
+          baseCooldownSec: 12,
+          defaultCdGemLevel: 8,
+          usesQuickRecharge: true,
+          note: 'Партийная синергия +6% урона (3 рывка с руной Рейде). В RS 333 КД режется на 0.4 сек с Тройной вспышки.',
+        },
+      ],
+    },
+  },
+
+  eo: {
+    id: 'eo',
+    name: {
+      ru: 'Путь Отрешения',
+      en: 'Supreme Art',
+      slang: 'SA / ex-Медитация / EO',
+      kr: '무상신공',
+      note: 'Заменило прежнюю «Медитацию» (Energy Overflow) в обновлении «Повелитель времени» от 16.09.2026.',
+    },
+    shortLabel: 'SA',
+    archetype: 'Высокий темп и цикл Отрешения (Сноровка)',
+    bannerArtPath: './art/stance-eo.jpg',
+    accentHex: '#4ab8a1',
+    summary:
+      'Переработанная 16.09.2026 специализация на Сноровке, полностью заменившая «Медитацию». Отключает Ступени Силы и расход ки: Обычные умения наносят повышенный урон и накапливают энергию шэнь для серии из трёх ударов Отрешения с защитой «Несокрушимость» (-50% урона).',
+    identityMechanic:
+      'Ступени Силы и затраты энергии ки полностью отключены — риск Усталости и простоя равен нулю. Применение Обычных умений генерирует энергию шэнь в объёме 450% от базового восстановления ки (руна Эйге и триподы на доп. реген ки не влияют на шэнь, зато касты в воздух на перебежках шкалу заряжают). Накопление 1, 2 и 3 звёзд последовательно открывает удары клавиши Z: Шаг отступника (1 звезда), Касание отступника (2 звезды) и Венец отступника (3 звезды) со снижением входящего урона на 50%.',
+    strengths: [
+      'Полное отсутствие Усталости, штрафов за простой и риска обнулить шкалу энергии ки',
+      'Высокая мобильность за счёт 1550–1850 Сноровки и трёх зарядов Мерцающего шага',
+      'Встроенная защита «Несокрушимость» (-50% получаемого урона) во время всех трёх ударов Отрешения, плюс иммунитет к контролю в SA 222',
+      'Возможность прекастить Обычные умения в воздух во время неуязвимости босса для накопления энергии шэнь',
+      'Легко закрывает 140% скорости передвижения под гравировку «Неутомимый натиск» и узел «Ураганная скорость»',
+    ],
+    weaknesses: [
+      'Сборка SA 333 требует жёсткого 6-секундного тайминга и высокой Сноровки (1800+) — ошибка рушит ДПС',
+      'Сборка SA 111 («Мудра гибели») ощутимо слабее SA 222 и SA 333 по сжатию урона и скорости набора шэнь',
+      'Основная доля урона в SA 222 сосредоточена в 3-звёздочном «Венце отступника» — промах финишером болезненно бьёт по циклу',
+      'Нельзя разогнать набор энергии шэнь руной Эйге — темп целиком зависит от Сноровки, самоцветов КД и аптайма',
+    ],
+    hypePhases: [
+      {
+        level: 0,
+        name: {
+          ru: 'Накопление энергии шэнь',
+          en: 'Shen Gauge Charge (0 Stars)',
+          slang: 'Разгон шкалы шэнь',
+          kr: '진기 축적',
+        },
+        durationLabel: 'Постоянно (без Хайпа и затрат ки)',
+        attackPowerBonusPct: 40,
+        attackSpeedBonusPct: 0,
+        cdrBonusPct: 0,
+        kiRegenBonusPct: 0,
+        kiPoolBehavior:
+          'Ступени Силы и расход ки отключены. Все Обычные умения усилены (+25% / +37% / +50% урона) и генерируют энергию шэнь (450% от базового ки).',
+        accentColor: 'var(--hype-0)',
+        tacticalUsage:
+          'Применяйте тройку Взмах Богомола, Печать Двух Начал и Пламенный танец с филерами, поддерживая синергию Мерцающего шага (+6%).',
+      },
+      {
+        level: 1,
+        name: {
+          ru: '1 звезда — Шаг отступника',
+          en: 'Stage 1: Supreme Technique',
+          slang: 'Z #1 (Удар ногой)',
+          kr: '무상신각 (1성)',
+        },
+        durationLabel: '33% шкалы энергии шэнь',
+        attackPowerBonusPct: 10,
+        attackSpeedBonusPct: 0,
+        cdrBonusPct: 0,
+        kiRegenBonusPct: 0,
+        kiPoolBehavior:
+          'Включает статус «Несокрушимость» (-50% входящего урона). В SA 333 режет КД Печати Двух Начал на 50% и баффает следующую Печать на +30–35%.',
+        accentColor: 'var(--hype-1)',
+        tacticalUsage:
+          'В SA 222 копите до полных 3 звёзд и сдавайте Z-серию подряд; в SA 333 нажимайте на 1 звезде сразу перед Печатью Двух Начал.',
+      },
+      {
+        level: 2,
+        name: {
+          ru: '2 звезды — Касание отступника',
+          en: 'Stage 2: Supreme Palm',
+          slang: 'Z #2 (Удар ладонью)',
+          kr: '무상신장 (2성)',
+        },
+        durationLabel: '66% шкалы энергии шэнь',
+        attackPowerBonusPct: 15,
+        attackSpeedBonusPct: 0,
+        cdrBonusPct: 0,
+        kiRegenBonusPct: 0,
+        kiPoolBehavior:
+          'Ускоряется при комбо сразу после Обычного умения или маневра. В SA 333 режет КД Печати Двух Начал на 50% и усиливает её на +45–52.5%.',
+        accentColor: 'var(--hype-2)',
+        tacticalUsage:
+          'Поддерживает «Несокрушимость» (-50% DR) и в SA 222 набирает 2-й стак «Высшей энергии» прямо перед финишером.',
+      },
+      {
+        level: 3,
+        name: {
+          ru: '3 звезды — Венец отступника',
+          en: 'Stage 3: Supreme Godfist',
+          slang: 'Z #3 (Финишер)',
+          kr: '무상신권 (3성)',
+        },
+        durationLabel: '100% шкалы энергии шэнь (сброс шкалы)',
+        attackPowerBonusPct: 20,
+        attackSpeedBonusPct: 0,
+        cdrBonusPct: 0,
+        kiRegenBonusPct: 0,
+        kiPoolBehavior:
+          'Главный финишер цикла: сбрасывает накопленную энергию шэнь и наносит максимальный урон (+16% урона и +20% крит. урона в SA 222).',
+        accentColor: 'var(--spec-eo-primary)',
+        tacticalUsage:
+          'Сдавайте под синергию Мерцающего шага (+6%), 6 стаков Адреналина и бафф саппорта; в SA 222 защищён иммунитетом к контролю.',
+      },
+      {
+        level: 'exhaustion',
+        name: {
+          ru: 'Без Усталости (мгновенный новый цикл)',
+          en: 'No Exhaustion (Cycle Reset)',
+          slang: 'Сброс шэнь без штрафа',
+          kr: '운기조식 없음',
+        },
+        durationLabel: '0 сек простоя',
+        durationSec: 0,
+        recoveryLabel: 'Усталость отсутствует',
+        attackPowerBonusPct: 0,
+        attackSpeedBonusPct: 0,
+        cdrBonusPct: 0,
+        kiRegenBonusPct: 0,
+        kiPoolBehavior:
+          'После «Венца отступника» шкала энергии шэнь обнуляется без какого-либо дебаффа Усталости — вы сразу продолжаете ротацию Обычных умений.',
+        accentColor: 'var(--status-success)',
+        tacticalUsage:
+          'Мгновенно возвращайтесь в тройку Взмах Богомола, Печать Двух Начал и Пламенный танец — паузы в цикле отсутствуют.',
+      },
+    ],
+    calculatorDefaults: {
+      spec: 'eo',
+      critStat: 650,
+      specializationStat: 70,
+      swiftnessStat: 1800,
+      critStatToPctFactor: 0.03578,
+      swiftnessToCdrFactor: 0.02147,
+      swiftnessToSpeedFactor: 0.01717,
+      hypeCdrByLevel: { 1: 0, 2: 0, 3: 0 },
+      hypeDurationSec: 0,
+      hypeRecoveryBaseSec: 0,
+      specScalingNotes:
+        'В «Пути Отрешения» Ступени Силы и Усталость отключены — Мастерство не собирается. Главная характеристика Сноровка разгоняет КД, скорость атаки и бега: для капа 140% под «Неутомимый натиск» с саппортом (+9%) и пиром (+5%) достаточно ~1515 Сноровки (поэтому в SA 222 часть Сноровки переливается в Смертоносность), а без пира и в SA 333 нужно 1800+ Сноровки.',
+      critSources: [
+        {
+          id: 'adrenaline',
+          label: {
+            ru: 'Адреналин (6 стаков, Реликт 0/4)',
+            en: 'Adrenaline (6 stacks)',
+            slang: 'Адрен',
+          },
+          critPct: 14,
+          defaultEnabled: true,
+          note: 'Масштабируется реликтовыми книгами Т4 до +20% на 4/4.',
+        },
+        {
+          id: 'evo-keen-sense',
+          label: {
+            ru: 'Отточенные рефлексы (Экспансия T2 2/2)',
+            en: 'Keen Sense (Evo T2)',
+          },
+          critPct: 8,
+          defaultEnabled: true,
+          note: '+8% шанса крита в SA Base / 111 / 333. В SA 222 заменяется на Исключительный дар 3/3.',
+        },
+        {
+          id: 'enlightenment-sa',
+          label: {
+            ru: 'Мастерство Отрешения (Становление T2 3/3)',
+            en: 'Supreme Art Mastery (Enlightenment T2)',
+            kr: '무상진결',
+          },
+          critPct: 10,
+          defaultEnabled: true,
+          note: '+10% шанса крита и сокращение КД Обычных умений от ударов Отрешения.',
+        },
+        {
+          id: 'elixir-master',
+          label: {
+            ru: 'Сет эликсиров «Мастер»',
+            en: 'Master Elixir Set',
+          },
+          critPct: 7,
+          defaultEnabled: true,
+          note: '+7% шанса крита при активном эффекте сета «Мастер».',
+        },
+        {
+          id: 'party-crit',
+          label: {
+            ru: 'Партийная крит-синергия (1 слот)',
+            en: 'Party Crit Synergy',
+          },
+          critPct: 10,
+          defaultEnabled: true,
+          note: 'Добавляет +10% к общему шансу крита (помогает стабильно окупать Моргенштерн).',
+        },
+        {
+          id: 'bracelet-crit',
+          label: {
+            ru: 'Браслет (Точность / Шанс крита)',
+            en: 'Bracelet Crit Line',
+          },
+          critPct: 5,
+          defaultEnabled: false,
+          note: 'Линии на шанс крита особенно ценны в SA Base / 333 при высокой Сноровке.',
+        },
+        {
+          id: 'ring-crit',
+          label: {
+            ru: 'Кольца Т4 (линии шанса крита)',
+            en: 'T4 Ring Crit Lines',
+          },
+          critPct: 3.1,
+          defaultEnabled: false,
+          note: 'До +1.55% шанса крита на каждом древнем кольце.',
+        },
+      ],
+      trackedSkills: [
+        {
+          skillId: 'yin-yang-palm',
+          name: { ru: 'Печать Двух Начал', en: 'Yin Yang Palm', kr: '음양신장' },
+          iconKey: 'yin-yang-palm',
+          baseCooldownSec: 16,
+          defaultCdGemLevel: 9,
+          note: 'Центр сборки SA 333: каждый удар Отрешения режет её КД ещё на 50%.',
+        },
+        {
+          skillId: 'skysplitting-fist',
+          name: { ru: 'Взмах Богомола', en: 'Skysplitting Fist', kr: '단천벽력수' },
+          iconKey: 'skysplitting-fist',
+          baseCooldownSec: 18,
+          defaultCdGemLevel: 9,
+          note: 'Тяжёлое Обычное умение и один из главных генераторов энергии шэнь.',
+        },
+        {
+          skillId: 'merciless-pummel',
+          name: { ru: 'Пламенный танец', en: 'Merciless Pummel', kr: '난화격' },
+          iconKey: 'merciless-pummel',
+          baseCooldownSec: 18,
+          defaultCdGemLevel: 9,
+          note: 'Завершает стартовую «тройку» генерации шэнь (Взмах, Печать, Пламенный танец).',
+        },
+        {
+          skillId: 'celestial-palm',
+          name: { ru: 'Длань судьбы', en: 'Celestial Palm', kr: '여래신장' },
+          iconKey: 'celestial-palm',
+          baseCooldownSec: 16,
+          defaultCdGemLevel: 8,
+          note: 'Быстрый AoE-удар ладонью; в SA 111 получает +22% урона от ядра «Мудра гибели».',
+        },
+        {
+          skillId: 'illusion-strike',
+          name: { ru: 'Запретное святилище', en: 'Illusion Strike', kr: '환영격' },
+          iconKey: 'illusion-strike',
+          baseCooldownSec: 12,
+          defaultCdGemLevel: 8,
+          note: 'Быстрый набиватель энергии шэнь и стаков «Предназначения» в SA 333.',
+        },
+        {
+          skillId: 'shadowbreaker',
+          name: { ru: 'Грозовые раскаты', en: 'Shadowbreaker', kr: '낙영장' },
+          iconKey: 'shadowbreaker',
+          baseCooldownSec: 10,
+          defaultCdGemLevel: 8,
+          note: 'Короткий КД для прока -5% КД союзных умений в SA 222 и счётчика 5 кастов в SA 333.',
+        },
+        {
+          skillId: 'flash-step',
+          name: { ru: 'Мерцающий шаг', en: 'Flash Step', kr: '순보' },
+          iconKey: 'flash-step',
+          baseCooldownSec: 12,
+          defaultCdGemLevel: 8,
+          usesQuickRecharge: true,
+          note: 'Партийная синергия +6% урона и мобильность; в SA 111 КД снижается на 20%.',
+        },
+        {
+          skillId: 'bolting-crash',
+          name: { ru: 'Нокаутирующий прием', en: 'Bolting Crash', kr: '회선격추' },
+          iconKey: 'bolting-crash',
+          baseCooldownSec: 10,
+          defaultCdGemLevel: 8,
+          note: 'Основная двойная контратака с иммунитетом к ошеломлению и быстрый генератор шэнь.',
+        },
+      ],
+    },
+  },
+};
+
+export function getSpecProfile(spec: SpecId): SpecProfile {
+  return SPEC_PROFILES[spec];
+}

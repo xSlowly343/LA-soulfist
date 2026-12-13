@@ -1,0 +1,179 @@
+/* ==========================================================================
+   Dark Anikka & Ki Energy — Hallmark OKLCH Design System Tokens
+   Dynamic spec-reactive theming controlled via <html data-spec="eo" | "rs">
+   Zero pure #000/#fff, zero cyan-on-dark gradients, zero neon glow shadows.
+   All foreground/background pairs verified >= 4.5:1 WCAG AA in both specs.
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* Typography (Hallmark Cyrillic pairing: 2 primary families + 1 data-only mono) */
+  --font-display: 'Alegreya', Georgia, serif;
+  --font-body: 'Golos Text', sans-serif;
+  --font-sans: var(--font-body);
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Spacing scale (Hallmark Gate 24a) */
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --space-3xl: 96px;
+  --space-4xl: 144px;
+
+  /* Radii (concentric, one per nesting level) */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-card: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-pill: 999px;
+
+  /* Z-index & sticky nav contract (Hallmark Gate 56) */
+  --z-base: 1;
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-sticky-nav: 300;
+  --z-modal: 400;
+  --z-toast: 500;
+  --z-tooltip: 600;
+  --nav-height: 64px;
+
+  /* Motion (Hallmark brisk martial cadence, zero spring overshoot) */
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+  --duration-fast: var(--dur-micro);
+  --duration-base: var(--dur-short);
+  --duration-spec: var(--dur-long);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-ki: var(--ease-out);
+
+  /* Optional static ink-paper texture ceiling */
+  --texture-opacity: 0.04;
+
+  /* Static Spec Swatches (for dual-stance comparison & hero selectors) */
+  --spec-eo-primary: oklch(74% 0.135 174);
+  --spec-eo-soft: oklch(88% 0.065 174);
+  --spec-rs-primary: oklch(67% 0.175 28);
+  --spec-rs-seal: oklch(79% 0.135 80);
+  --spec-rs-soft: oklch(90% 0.07 78);
+
+  /* Lost Ark Domain Semantic Palette (OKLCH, AA-legible on dark paper) */
+  --hype-0: oklch(62% 0.02 240);
+  --hype-1: oklch(74% 0.115 215);
+  --hype-2: oklch(79% 0.135 80);
+  --hype-3: oklch(67% 0.175 28);
+  --hype-exhaustion: oklch(58% 0.135 12);
+  --hype-exhaustion-bg: color-mix(in oklch, var(--hype-exhaustion) 18%, transparent);
+
+  --rarity-uncommon: oklch(76% 0.15 130);
+  --rarity-rare: oklch(74% 0.125 228);
+  --rarity-epic: oklch(73% 0.145 305);
+  --rarity-legendary: oklch(79% 0.14 78);
+  --rarity-relic: oklch(71% 0.165 44);
+  --rarity-ancient: oklch(86% 0.048 80);
+  --rarity-mythic: oklch(72% 0.165 12);
+
+  --gem-damage: oklch(72% 0.165 18);
+  --gem-cooldown: oklch(75% 0.12 224);
+
+  --ark-evolution: oklch(74% 0.125 250);
+  --ark-enlightenment: oklch(74% 0.135 304);
+  --ark-leap: oklch(76% 0.13 162);
+
+  --core-sun: oklch(81% 0.14 82);
+  --core-moon: oklch(73% 0.125 272);
+  --core-star: oklch(76% 0.13 176);
+  --core-chaos: oklch(69% 0.17 18);
+
+  --status-success: oklch(76% 0.13 160);
+  --status-warning: oklch(80% 0.135 82);
+  --status-danger: oklch(68% 0.18 24);
+  --status-info: oklch(75% 0.12 225);
+
+  /* Semantic Aliases mapped dynamically to active Hallmark tokens */
+  --bg-base: var(--color-paper);
+  --bg-elevated: var(--color-paper-2);
+  --bg-surface: var(--color-paper-2);
+  --bg-surface-hover: var(--color-paper-3);
+  --bg-surface-strong: var(--color-paper-3);
+  --bg-inset: var(--color-paper);
+  --bg-glass: color-mix(in oklch, var(--color-paper) 92%, transparent);
+
+  --text-primary: var(--color-ink);
+  --text-secondary: var(--color-ink-2);
+  --text-muted: var(--color-muted);
+  --text-faint: oklch(48% 0.014 210);
+
+  --border-subtle: color-mix(in oklch, var(--color-rule) 62%, transparent);
+  --border-default: var(--color-rule);
+  --border-strong: color-mix(in oklch, var(--color-ink) 32%, var(--color-paper));
+
+  --accent-primary: var(--color-accent);
+  --accent-secondary: var(--color-seal);
+  --accent-intense: var(--color-accent);
+  --accent-soft: color-mix(in oklch, var(--color-accent) 42%, var(--color-ink));
+  --accent-contrast-text: var(--color-accent-ink);
+  --accent-muted: color-mix(in oklch, var(--color-accent) 16%, var(--color-paper-2));
+  --accent-subtle: color-mix(in oklch, var(--color-accent) 8%, var(--color-paper));
+  --accent-border: color-mix(in oklch, var(--color-accent) 44%, var(--color-rule));
+  --accent-border-strong: color-mix(in oklch, var(--color-accent) 72%, var(--color-rule));
+}
+
+/* ==========================================================================
+   Spec 1: Energy Overflow (Вечный покой) — Mineral Anikka Jade
+   ========================================================================== */
+:root,
+:root[data-spec='eo'] {
+  --color-paper: oklch(13.5% 0.011 205);
+  --color-paper-2: oklch(17% 0.013 205);
+  --color-paper-3: oklch(21% 0.015 202);
+  --color-rule: oklch(30% 0.018 200);
+  --color-ink: oklch(93% 0.008 195);
+  --color-ink-2: oklch(76% 0.012 200);
+  --color-muted: oklch(64% 0.014 200);
+  --color-accent: oklch(74% 0.135 174);
+  --color-accent-ink: oklch(14% 0.02 180);
+  --color-seal: oklch(78% 0.105 82);
+  --color-focus: oklch(80% 0.16 174);
+  --color-error: oklch(68% 0.18 24);
+  /* Subtle non-animated atmospheric canvas bloom (Hallmark atmospheric budget <= 2 blooms) */
+  --canvas-bloom: radial-gradient(
+    42% 34% at 78% 8%,
+    color-mix(in oklch, oklch(74% 0.135 174) 11%, transparent) 0%,
+    transparent 70%
+  );
+}
+
+/* ==========================================================================
+   Spec 2: Robust Spirit (Энергия Ци) — Hype 3 Vermilion-Crimson & Seal Gold
+   ========================================================================== */
+:root[data-spec='rs'] {
+  --color-paper: oklch(13.5% 0.011 28);
+  --color-paper-2: oklch(17% 0.014 28);
+  --color-paper-3: oklch(21% 0.017 30);
+  --color-rule: oklch(31% 0.022 32);
+  --color-ink: oklch(93% 0.009 75);
+  --color-ink-2: oklch(76% 0.014 65);
+  --color-muted: oklch(64% 0.016 55);
+  --color-accent: oklch(67% 0.175 28);
+  --color-accent-ink: oklch(13% 0.014 28);
+  --color-seal: oklch(79% 0.135 80);
+  --color-focus: oklch(79% 0.155 78);
+  --color-error: oklch(68% 0.19 22);
+  --canvas-bloom: radial-gradient(
+    42% 34% at 78% 8%,
+    color-mix(in oklch, oklch(67% 0.175 28) 12%, transparent) 0%,
+    transparent 70%
+  );
+}

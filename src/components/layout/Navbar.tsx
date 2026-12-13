@@ -1,0 +1,337 @@
+import { useEffect, useRef, useState } from 'react';
+import { BookOpen, Check, Languages, Link2, Menu, X } from 'lucide-react';
+import { CORE_OPTIONS, useGuide } from '@/context/GuideContext';
+import { GameIcon } from './GameIcon';
+
+export interface NavSectionItem {
+  id: string;
+  label: string;
+}
+
+export const NAV_SECTIONS: readonly NavSectionItem[] = [
+  { id: 'overview', label: 'Обзор' },
+  { id: 'cores', label: 'Ядра' },
+  { id: 'skills', label: 'Умения' },
+  { id: 'ark-passive', label: 'А.Р.К.' },
+  { id: 'rotations', label: 'Ротации' },
+  { id: 'calculator', label: 'Калькулятор' },
+  { id: 'raid-tips', label: 'Рейды' },
+] as const;
+
+export interface NavbarProps {
+  onOpenGlossary: () => void;
+  activeSection?: string;
+}
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to legacy textarea copy
+    }
+  }
+
+  if (typeof document === 'undefined') return false;
+
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+export function Navbar({ onOpenGlossary, activeSection }: NavbarProps) {
+  const { spec, core, showEnTerms, toggleShowEnTerms, getShareUrl } = useGuide();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  const specShort = spec === 'rs' ? 'RS' : 'SA';
+  const coreShort = CORE_OPTIONS.find((item) => item.id === core)?.shortLabel ?? core;
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setDrawerOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [drawerOpen]);
+
+  const handleShareClick = async () => {
+    const ok = await copyTextToClipboard(getShareUrl());
+    if (!ok) return;
+    setCopied(true);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopied(false);
+      copyTimerRef.current = null;
+    }, 2500);
+  };
+
+  const handleAnchorClick = () => {
+    if (drawerOpen) {
+      setDrawerOpen(false);
+    }
+  };
+
+  return (
+    <>
+      <header
+        className="sticky top-0 border-b border-[var(--color-rule)] bg-[var(--color-paper-2)]"
+        style={{ zIndex: 'var(--z-sticky-nav)', height: 'var(--nav-height)' }}
+      >
+        <div className="mx-auto flex h-full max-w-[1360px] items-center justify-between gap-3 px-4 sm:px-6">
+          {/* Brand mark */}
+          <a
+            href="#overview"
+            className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-[var(--radius-sm)] py-1.5 text-[var(--color-ink)] transition-colors duration-[var(--dur-short)] hover:text-[var(--color-accent)]"
+          >
+            <GameIcon
+              iconKey="class-soulfist"
+              category="skills"
+              label="Эмблема Ки-мастера"
+              size={34}
+              priority
+            />
+            <span className="font-display-anikka text-xl font-semibold leading-none text-[var(--color-ink)]">
+              Ки-мастер
+            </span>
+          </a>
+
+          {/* Primary desktop section links */}
+          <nav
+            aria-label="Разделы руководства"
+            className="hidden xl:flex xl:items-center xl:gap-1"
+          >
+            {NAV_SECTIONS.map((item) => {
+              const isCurrent = activeSection === item.id;
+              return (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  aria-current={isCurrent ? 'location' : undefined}
+                  className={`inline-flex items-center whitespace-nowrap rounded-[var(--radius-sm)] px-3 py-2 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)] ${
+                    isCurrent
+                      ? 'bg-[var(--accent-muted)] text-[var(--color-ink)]'
+                      : 'text-[var(--color-ink-2)] hover:bg-[var(--color-paper-3)] hover:text-[var(--color-ink)]'
+                  }`}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
+          </nav>
+
+          {/* Right control cluster */}
+          <div className="flex shrink-0 items-center gap-2">
+            {/* Compact active build indicator */}
+            <a
+              href="#overview"
+              aria-label={`Активная сборка: ${spec === 'rs' ? 'Воплощение Силы' : 'Путь Отрешения'}, ядра ${coreShort}`}
+              className="hidden sm:inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] border border-[var(--accent-border)] bg-[var(--accent-muted)] px-3 py-1.5 text-sm font-medium leading-6 text-[var(--color-ink)] transition-colors duration-[var(--dur-short)] hover:border-[var(--accent-border-strong)]"
+            >
+              <span className="font-semibold text-[var(--color-accent)]">{specShort}</span>
+              <span
+                className="border-l border-[var(--accent-border)] pl-1.5 font-tabular text-xs text-[var(--color-ink)]"
+              >
+                {coreShort}
+              </span>
+            </a>
+
+            {/* RU / RU+EN terminology switch */}
+            <button
+              type="button"
+              onClick={toggleShowEnTerms}
+              aria-pressed={showEnTerms}
+              aria-label="Переключить отображение английских терминов"
+              className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border px-3 py-2 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px ${
+                showEnTerms
+                  ? 'border-[var(--accent-border-strong)] bg-[var(--accent-muted)] text-[var(--color-ink)]'
+                  : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--accent-border)] hover:text-[var(--color-ink)]'
+              }`}
+            >
+              <Languages
+                className="h-4 w-4 shrink-0 text-[var(--color-accent)]"
+                aria-hidden="true"
+              />
+              <span>{showEnTerms ? 'RU+EN' : 'RU'}</span>
+            </button>
+
+            {/* Glossary modal trigger (tablet & desktop) */}
+            <button
+              type="button"
+              onClick={onOpenGlossary}
+              className="hidden md:inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-3 py-2 text-sm font-medium leading-6 text-[var(--color-ink-2)] transition-colors duration-[var(--dur-short)] hover:border-[var(--accent-border)] hover:text-[var(--color-ink)] active:translate-y-px"
+            >
+              <BookOpen className="h-4 w-4 shrink-0 text-[var(--color-seal)]" aria-hidden="true" />
+              <span>Словарь</span>
+            </button>
+
+            {/* Share build link trigger (tablet & desktop) */}
+            <button
+              type="button"
+              onClick={handleShareClick}
+              aria-label="Скопировать ссылку на текущую сборку"
+              className={`hidden sm:inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border px-3 py-2 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)] active:translate-y-px ${
+                copied
+                  ? 'border-[var(--accent-border-strong)] bg-[var(--accent-muted)] text-[var(--color-ink)]'
+                  : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--accent-border)] hover:text-[var(--color-ink)]'
+              }`}
+            >
+              {copied ? (
+                <Check
+                  className="h-4 w-4 shrink-0 text-[var(--status-success)]"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Link2 className="h-4 w-4 shrink-0 text-[var(--color-accent)]" aria-hidden="true" />
+              )}
+              <span>{copied ? 'Скопировано' : 'Ссылка'}</span>
+            </button>
+
+            {/* Mobile & compact laptop drawer toggle */}
+            <button
+              ref={menuButtonRef}
+              type="button"
+              onClick={() => setDrawerOpen((prev) => !prev)}
+              aria-expanded={drawerOpen}
+              aria-controls="mobile-guide-nav"
+              aria-label={drawerOpen ? 'Закрыть меню навигации' : 'Открыть меню навигации'}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-2.5 py-2 text-sm font-medium leading-6 text-[var(--color-ink)] transition-colors duration-[var(--dur-short)] hover:border-[var(--accent-border)] active:translate-y-px xl:hidden"
+            >
+              {drawerOpen ? (
+                <X className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Menu className="h-5 w-5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Polite status announcer for clipboard copy */}
+      <span className="sr-only" role="status" aria-live="polite">
+        {copied ? 'Ссылка на активную сборку скопирована в буфер обмена.' : ''}
+      </span>
+
+      {/* Mobile / tablet slide-down navigation drawer */}
+      {drawerOpen && (
+        <div
+          className="fixed inset-x-0 bottom-0 xl:hidden"
+          style={{ top: 'var(--nav-height)', zIndex: 'var(--z-dropdown)' }}
+        >
+          <div
+            className="absolute inset-0 bg-[color-mix(in_oklch,var(--color-paper)_76%,transparent)]"
+            aria-hidden="true"
+            onClick={() => setDrawerOpen(false)}
+          />
+          <nav
+            id="mobile-guide-nav"
+            aria-label="Мобильная навигация"
+            className="relative border-b border-[var(--color-rule)] bg-[var(--color-paper-2)] px-4 py-4 sm:px-6"
+          >
+            <div className="mx-auto max-w-[1360px]">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-rule)] pb-3">
+                <div className="flex items-center gap-2 text-sm text-[var(--color-ink-2)]">
+                  <span>Активная сборка:</span>
+                  <span className="font-semibold text-[var(--color-accent)]">
+                    {spec === 'rs' ? 'Воплощение Силы' : 'Путь Отрешения'}
+                  </span>
+                  <span className="font-tabular rounded-[var(--radius-xs)] border border-[var(--accent-border)] bg-[var(--accent-muted)] px-2 py-0.5 text-xs text-[var(--color-ink)]">
+                    {coreShort}
+                  </span>
+                </div>
+              </div>
+
+              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {NAV_SECTIONS.map((item) => {
+                  const isCurrent = activeSection === item.id;
+                  return (
+                    <li key={item.id}>
+                      <a
+                        href={`#${item.id}`}
+                        onClick={handleAnchorClick}
+                        aria-current={isCurrent ? 'location' : undefined}
+                        className={`flex min-h-11 items-center whitespace-nowrap rounded-[var(--radius-sm)] border px-3.5 py-2 text-sm font-medium leading-6 transition-colors duration-[var(--dur-short)] ${
+                          isCurrent
+                            ? 'border-[var(--accent-border-strong)] bg-[var(--accent-muted)] text-[var(--color-ink)]'
+                            : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--accent-border)] hover:text-[var(--color-ink)]'
+                        }`}
+                      >
+                        {item.label}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--color-rule)] pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    onOpenGlossary();
+                  }}
+                  className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-3.5 py-2 text-sm font-medium leading-6 text-[var(--color-ink)] transition-colors duration-[var(--dur-short)] hover:border-[var(--accent-border)] active:translate-y-px"
+                >
+                  <BookOpen
+                    className="h-4 w-4 shrink-0 text-[var(--color-seal)]"
+                    aria-hidden="true"
+                  />
+                  <span>Словарь терминов</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleShareClick}
+                  className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-paper)] px-3.5 py-2 text-sm font-medium leading-6 text-[var(--color-ink)] transition-colors duration-[var(--dur-short)] hover:border-[var(--accent-border)] active:translate-y-px"
+                >
+                  {copied ? (
+                    <Check
+                      className="h-4 w-4 shrink-0 text-[var(--status-success)]"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Link2
+                      className="h-4 w-4 shrink-0 text-[var(--color-accent)]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>{copied ? 'Скопировано' : 'Копировать ссылку'}</span>
+                </button>
+              </div>
+            </div>
+          </nav>
+        </div>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,31 @@
+{
+  "name": "la-soulfist-guide",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Интерактивный рейдовый гайд по Ки-мастеру (Soulfist) для Lost Ark RU: Энергия Ци (RS) и Вечный покой (EO), Арк Пассивка, Сетка Ковчега 111/222/333, ротации и калькуляторы.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "framer-motion": "^12.43.0",
+    "lucide-react": "^1.91.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "5.8",
+    "vite": "^6.4.6"
+  }
+}

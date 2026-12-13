@@ -1,0 +1,209 @@
+@import 'tailwindcss';
+@import './styles/tokens.css';
+
+/* Bind Hallmark OKLCH tokens into Tailwind v4 utility namespaces */
+@theme inline {
+  --font-display: var(--font-display);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-mono);
+
+  --color-paper: var(--color-paper);
+  --color-paper-2: var(--color-paper-2);
+  --color-paper-3: var(--color-paper-3);
+  --color-rule: var(--color-rule);
+
+  --color-obsidian: var(--color-paper);
+  --color-elevated: var(--color-paper-2);
+  --color-surface: var(--color-paper-2);
+  --color-surface-hover: var(--color-paper-3);
+  --color-surface-strong: var(--color-paper-3);
+
+  --color-ink: var(--color-ink);
+  --color-ink-2: var(--color-ink-2);
+  --color-ink-primary: var(--color-ink);
+  --color-ink-secondary: var(--color-ink-2);
+  --color-ink-muted: var(--color-muted);
+
+  --color-accent: var(--color-accent);
+  --color-accent-ink: var(--color-accent-ink);
+  --color-accent-secondary: var(--color-seal);
+  --color-seal: var(--color-seal);
+}
+
+@layer base {
+  html {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    font-size: 16px;
+    font-synthesis: none;
+    overflow-x: clip;
+    scroll-behavior: smooth;
+    scroll-padding-top: calc(var(--nav-height) + var(--space-lg));
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    min-height: 100svh;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    line-height: 1.6;
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+    min-width: 0;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background: color-mix(in oklch, var(--color-accent) 28%, transparent);
+    color: var(--color-ink);
+  }
+
+  /* Instant >= 3:1 focus ring (Hallmark Gate 15 & 26a) */
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .skip-link {
+    position: fixed;
+    top: var(--space-sm);
+    left: var(--space-sm);
+    z-index: var(--z-tooltip);
+    padding: var(--space-xs) var(--space-md);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-accent);
+    color: var(--color-accent-ink);
+    font-weight: 600;
+    text-decoration: none;
+    transform: translateY(-200%);
+    transition: transform var(--dur-micro) var(--ease-out);
+  }
+
+  .skip-link:focus-visible {
+    transform: translateY(0);
+  }
+
+  .font-display-anikka {
+    font-family: var(--font-display);
+    font-feature-settings: 'lnum' 1, 'kern' 1;
+  }
+
+  /* Strictly for cooldowns, timers, stat values, keybinds, and table numbers */
+  .font-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .prose-measure {
+    max-width: 65ch;
+  }
+
+  /* Dark lightness-ladder panel: elevation via paper-2 + crisp 1px rule (zero soft drop-shadow combo) */
+  .anikka-panel {
+    background-color: var(--color-paper-2);
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-card);
+    transition:
+      border-color var(--dur-short) var(--ease-out),
+      background-color var(--dur-short) var(--ease-out);
+  }
+
+  .anikka-panel-raised {
+    background-color: var(--color-paper-3);
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-card);
+  }
+
+  @media (hover: hover) {
+    .anikka-panel-interactive:hover {
+      border-color: var(--accent-border);
+      background-color: var(--color-paper-3);
+    }
+  }
+
+  .anikka-sticky-bar {
+    background-color: var(--bg-glass);
+    border-bottom: 1px solid var(--color-rule);
+  }
+
+  /* Hairline Anikka horizontal divider with subtle centered diamond seal */
+  .anikka-divider {
+    position: relative;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--color-rule) 20%,
+      var(--accent-border) 50%,
+      var(--color-rule) 80%,
+      transparent 100%
+    );
+  }
+
+  .anikka-divider::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    background-color: var(--color-seal);
+    transform: translate(-50%, -50%) rotate(45deg);
+  }
+
+  .spec-ambient-backdrop {
+    background-image: var(--canvas-bloom);
+    background-repeat: no-repeat;
+  }
+}
+
+/* Subtle obsidian scrollbar for horizontal rotation timelines & dense tables */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-paper);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-rule);
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--color-paper);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
