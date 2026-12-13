@@ -168,6 +168,22 @@ export default function App() {
     ? activeBuild.evoT5Variants[evoT5]
     : undefined;
 
+  const effectiveBuild = useMemo<BuildConfig>(() => {
+    if (!activeEvoT5Variant) {
+      return activeBuild;
+    }
+    return {
+      ...activeBuild,
+      arkPassive: {
+        ...activeBuild.arkPassive,
+        evolution: activeEvoT5Variant.evolutionBranch,
+      },
+      stats: activeEvoT5Variant.stats,
+      engravings: activeEvoT5Variant.engravings ?? activeBuild.engravings,
+      keyBreakpoints: activeEvoT5Variant.keyBreakpoints ?? activeBuild.keyBreakpoints,
+    };
+  }, [activeBuild, activeEvoT5Variant]);
+
   const activeBuildCode = useMemo<BuildCodeVariant | undefined>(() => {
     const codes = activeBuild.buildCodes;
     if (!codes || codes.length === 0) return undefined;
@@ -449,7 +465,7 @@ export default function App() {
           specProfile={specProfile}
           rsProfile={rsProfile}
           eoProfile={eoProfile}
-          build={activeBuild}
+          build={effectiveBuild}
         />
 
         {/* 2. Flagship Unified Full-Build Sheet (FullHD 1920x1080 Single-Screen Fit) */}
@@ -598,13 +614,13 @@ export default function App() {
             <div className="min-w-0 space-y-3.5">
               <SectionErrorBoundary sectionName="Характеристики и гравировки">
                 <StatsEngravingsSection
-                  build={activeBuild}
+                  build={effectiveBuild}
                   specProfile={specProfile}
                 />
               </SectionErrorBoundary>
 
               <SectionErrorBoundary sectionName="Навыки и самоцветы">
-                <SkillsGemsSection build={activeBuild} />
+                <SkillsGemsSection build={effectiveBuild} />
               </SectionErrorBoundary>
             </div>
 
@@ -612,8 +628,8 @@ export default function App() {
             <div className="min-w-0 space-y-3.5">
               <SectionErrorBoundary sectionName="Система А.Р.К.">
                 <ArkPassiveSection
-                  arkPassive={activeBuild.arkPassive}
-                  buildTitle={activeBuild.title}
+                  arkPassive={effectiveBuild.arkPassive}
+                  buildTitle={effectiveBuild.title}
                   evoT5Variant={activeEvoT5Variant}
                   compact
                 />

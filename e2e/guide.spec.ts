@@ -6,6 +6,7 @@ const BASE_URL = 'http://127.0.0.1:4173';
 const ALLOW_OFFLINE_FONTS = process.env.ALLOW_OFFLINE_FONTS === '1';
 const SCREENSHOT_DIR = process.env.SCREENSHOT_DIR || '';
 const EXTRA_SCREENSHOT_DIR = process.env.EXTRA_SCREENSHOT_DIR || '';
+const V10_SCREENSHOT_PATH = process.env.V10_SCREENSHOT_PATH || '';
 
 interface RuntimeCollectors {
   pageErrors: string[];
@@ -2733,6 +2734,361 @@ test.describe('Lost Ark RU Soulfist v6 Complete E2E, Scroll-Spy, T5 Switcher, Pa
       } finally {
         await run.context.close();
       }
+    }
+  });
+
+  test('12. v10 Full T5 Build Sync (SA 222 20/20 + Golem & SA 333 25/15), Mokitoki Gems (4/7 & 6/5), Leap 5/4/2, Real RU Tripods/Runes & FullHD Fit', async ({
+    browser,
+  }) => {
+    const assertFullHdSkillsFit = async (page: Page, label: string) => {
+      const fit = await page.evaluate(() => {
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+        const skillsRect = document.getElementById('skills')?.getBoundingClientRect();
+        const arkPassiveRect = document.getElementById('ark-passive')?.getBoundingClientRect();
+        const arkGridRect = document.getElementById('ark-grid')?.getBoundingClientRect();
+        const overflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+        return {
+          skillsBottom: Math.round(skillsRect?.bottom ?? 0),
+          arkPassiveBottom: Math.round(arkPassiveRect?.bottom ?? 0),
+          arkGridBottom: Math.round(arkGridRect?.bottom ?? 0),
+          overflow,
+        };
+      });
+      expect(
+        fit.skillsBottom,
+        `[${label}] #skills bottom=${fit.skillsBottom}px must be <= 1080px at 1920x1080`,
+      ).toBeLessThanOrEqual(1080);
+      expect(
+        fit.arkPassiveBottom,
+        `[${label}] #ark-passive bottom=${fit.arkPassiveBottom}px <= 1080px`,
+      ).toBeLessThanOrEqual(1080);
+      expect(
+        fit.arkGridBottom,
+        `[${label}] #ark-grid bottom=${fit.arkGridBottom}px <= 1080px`,
+      ).toBeLessThanOrEqual(1080);
+      expect(fit.overflow, `[${label}] zero horizontal overflow`).toBe(false);
+    };
+
+    const assertArkNodesLoaded = async (page: Page, expectedFiles: readonly string[], label: string) => {
+      const results = await page.evaluate(async (files) => {
+        const imgs = Array.from(document.querySelectorAll<HTMLImageElement>('#ark-passive img, #skills img'));
+        for (const img of imgs) {
+          if (img.loading === 'lazy') img.loading = 'eager';
+        }
+        await Promise.all(
+          imgs.map((img) => {
+            if (img.complete) return Promise.resolve();
+            return new Promise<void>((resolve) => {
+              const done = () => resolve();
+              img.addEventListener('load', done, { once: true });
+              img.addEventListener('error', done, { once: true });
+              window.setTimeout(done, 4000);
+            });
+          }),
+        );
+        return files.map((file) => {
+          const found = imgs.find((img) => img.src.includes(file));
+          return {
+            file,
+            found: Boolean(found),
+            loaded: Boolean(found && found.complete && found.naturalWidth > 0),
+          };
+        });
+      }, expectedFiles);
+
+      for (const item of results) {
+        expect(item.found, `[${label}] missing icon ${item.file}`).toBe(true);
+        expect(item.loaded, `[${label}] broken icon ${item.file}`).toBe(true);
+      }
+    };
+
+    // --- 12a. SA 222 (/sa-222/): Пламя войны (30/10, 1810/660, Карающая длань, 4/7 gems) -> Безграничная мощь (20/20, 1350/1180, Мастерский удар, Голем) ---
+    const sa222 = await openIsolatedContext(browser, { width: 1920, height: 1080 });
+    try {
+      await sa222.page.goto(`${BASE_URL}/sa-222/`, { waitUntil: 'networkidle' });
+      await expect(sa222.page.locator('html')).toHaveAttribute('data-spec', 'eo');
+      await waitForStableApp(sa222.page);
+      await assertFullHdSkillsFit(sa222.page, 'v10-sa222-war-flame');
+
+      const hero = sa222.page.locator('#overview');
+      const skills = sa222.page.locator('#skills');
+      const arkPassive = sa222.page.locator('#ark-passive');
+      const statsPanel = skills.locator('.anikka-panel').filter({
+        has: sa222.page.getByRole('heading', { name: 'Характеристики и бижутерия', exact: true }),
+      });
+      const engPanel = skills.locator('.anikka-panel').filter({
+        has: sa222.page.getByRole('heading', { name: 'Гравировки', exact: true }),
+      });
+
+      // Default Пламя войны assertions
+      await expect(hero).toContainText('1810');
+      await expect(hero).toContainText('4 урон / 7 КД');
+      await expect(skills).toContainText('4 урон / 7 КД');
+      await expect(statsPanel).toContainText('1810');
+      await expect(statsPanel).toContainText('660');
+      await expect(engPanel).toContainText('Карающая длань');
+      await expect(engPanel).not.toContainText('Голем');
+
+      const wfArkText = normalizeSpaces(await arkPassive.innerText());
+      expect(wfArkText).toMatch(/Экспансия\s*140\s*\/\s*140/);
+      expect(wfArkText).toMatch(/Становление\s*100\s*\/\s*101/);
+      expect(wfArkText).toMatch(/Прогресс\s*70\s*\/\s*70/);
+      expect(wfArkText).toMatch(/Сноровка\s*30\/30/);
+      expect(wfArkText).toMatch(/Смертоносность\s*10\/30/);
+      expect(wfArkText).toMatch(/Отточенные рефлексы\s*2\/2/);
+      expect(wfArkText).toMatch(/Изнурительные тренировки\s*1\/2/);
+      expect(wfArkText).toMatch(/Ликование\s*1\/1/);
+      expect(wfArkText).toMatch(/Сокрушение\s*1\/1/);
+      expect(wfArkText).toMatch(/Пламя войны\s*2\/2/);
+      expect(wfArkText).toMatch(/Несравненная сила\s*5\/5/);
+      expect(wfArkText).toMatch(/Стремительное восстановление\s*4\/5/);
+      expect(wfArkText).toMatch(/Божественное вдохновение\s*2\/5/);
+      expect(wfArkText).toMatch(/Небесный шаг\s*3\/3/);
+
+      // Verify Mokitoki RU tripods, levels, runes & 4D/7C gems in SA 222
+      const skillsText222 = normalizeSpaces(await skills.innerText());
+      expect(skillsText222).toContain('Эйтур');
+      expect(skillsText222).not.toContain('Раш');
+
+      // Check Запретное святилище lv14 + Эйтур (poison.webp)
+      const illusionCard222 = skills.locator('article[role="button"]', {
+        hasText: 'Запретное святилище',
+      });
+      await expect(illusionCard222).toContainText('14');
+      await expect(illusionCard222).toContainText('Эйтур');
+
+      // Check Мерцающий шаг has 7th CD gem in SA 222
+      const flashStepCard222 = skills.locator('article[role="button"]', {
+        hasText: 'Мерцающий шаг',
+      });
+      await expect(flashStepCard222.locator('[aria-label^="Самоцвет перезарядки"]')).toHaveCount(1);
+
+      // Check Длань судьбы has ONLY CD gem (no Damage gem) + 2-2-1 Контроль дыхания (−7с КД)
+      const palmCard222 = skills.locator('article[role="button"]', { hasText: 'Длань судьбы' });
+      await expect(palmCard222.locator('[aria-label^="Самоцвет урона"]')).toHaveCount(0);
+      await expect(palmCard222.locator('[aria-label^="Самоцвет перезарядки"]')).toHaveCount(1);
+      await palmCard222.click();
+      await expect(skills).toContainText('Контроль дыхания');
+      await expect(skills).toContainText('7,0 сек');
+      await sa222.page.keyboard.press('Escape');
+
+      // Check Взмах богомола 1-1-2 (Разрушительная мощь / Летящая волна / Слабое место)
+      await skills.locator('article[role="button"]', { hasText: 'Взмах богомола' }).click();
+      await expect(skills).toContainText('Разрушительная мощь');
+      await expect(skills).toContainText('Летящая волна');
+      await expect(skills).toContainText('Слабое место');
+      await sa222.page.keyboard.press('Escape');
+
+      // Check Пламенный танец T2 Удар с разворота (no fabricated Атака двойником)
+      await skills.locator('article[role="button"]', { hasText: 'Пламенный танец' }).click();
+      await expect(skills).toContainText('Удар с разворота');
+      await expect(skills).not.toContainText('Атака двойником');
+      await sa222.page.keyboard.press('Escape');
+
+      // Check Грозовые раскаты 1-2-1 (Монашеская стойкость / Тактическое превосходство / Сокрушительный напор) + Агель
+      const shadowCard222 = skills.locator('article[role="button"]', {
+        hasText: 'Грозовые раскаты',
+      });
+      await expect(shadowCard222).toContainText('Агель');
+      await shadowCard222.click();
+      await expect(skills).toContainText('Монашеская стойкость');
+      await expect(skills).toContainText('Тактическое превосходство');
+      await expect(skills).toContainText('Сокрушительный напор');
+      await sa222.page.keyboard.press('Escape');
+
+      // Check Нокаутирующий прием lv10, 1-1-1, Рейде
+      const boltingCard222 = skills.locator('article[role="button"]', {
+        hasText: 'Нокаутирующий прием',
+      });
+      await expect(boltingCard222).toContainText('10');
+      await expect(boltingCard222).toContainText('Рейде');
+      await boltingCard222.click();
+      await expect(skills).toContainText('Монашеская стойкость');
+      await expect(skills).toContainText('Мантра помощи');
+      await expect(skills).toContainText('Нокаутирующий рывок');
+      await sa222.page.keyboard.press('Escape');
+
+      await assertArkNodesLoaded(
+        sa222.page,
+        ['icons/runes/poison.webp', 'icons/ark/leap-divine-inspiration.png'],
+        'v10-sa222-wf-icons',
+      );
+
+      // Toggle to Безграничная мощь and assert FULL build sync (Evolution T1/T4/T5, Stats, Engraving -> Голем, FullHD Fit)
+      const boundlessBtn222 = skills
+        .getByRole('group', { name: 'Узел Ступени 5 Экспансии' })
+        .getByRole('button', { name: 'Безграничная мощь', exact: true });
+      await boundlessBtn222.click();
+      await expect(boundlessBtn222).toHaveAttribute('aria-pressed', 'true');
+
+      const bpArkText = normalizeSpaces(await arkPassive.innerText());
+      expect(bpArkText).toMatch(/Экспансия\s*140\s*\/\s*140/);
+      expect(bpArkText).toMatch(/Сноровка\s*20\/30/);
+      expect(bpArkText).toMatch(/Смертоносность\s*20\/30/);
+      expect(bpArkText).toMatch(/Отточенные рефлексы\s*2\/2/);
+      expect(bpArkText).toMatch(/Изнурительные тренировки\s*1\/2/);
+      expect(bpArkText).toMatch(/Ликование\s*1\/1/);
+      expect(bpArkText).toMatch(/Мастерский удар\s*1\/1/);
+      expect(bpArkText).toMatch(/Безграничная мощь\s*2\/2/);
+      expect(bpArkText).not.toContain('30/30');
+      expect(bpArkText).not.toContain('Сокрушение');
+
+      await expect(hero).toContainText('1350');
+      await expect(statsPanel).toContainText('1350');
+      await expect(statsPanel).toContainText('1180');
+      await expect(engPanel).toContainText('Голем');
+      await expect(engPanel).toContainText('+17%');
+      await expect(engPanel).not.toContainText('Карающая длань');
+
+      await assertArkNodesLoaded(
+        sa222.page,
+        [
+          'icons/ark/evo-master-strike.png',
+          'icons/ark/evo-boundless-power.png',
+          'icons/ark/leap-divine-inspiration.png',
+          'icons/runes/poison.webp',
+          'icons/engravings/cursed-doll.webp',
+        ],
+        'v10-sa222-bp-icons',
+      );
+      await assertFullHdSkillsFit(sa222.page, 'v10-sa222-boundless-power');
+
+      // Pure RU audit on SA 222 Boundless Power
+      const sa222BpLeaks = findLanguageLeaks(await sa222.page.locator('body').innerText());
+      expect(sa222BpLeaks.korean).toEqual([]);
+      expect(sa222BpLeaks.chinese).toEqual([]);
+      expect(sa222BpLeaks.english).toEqual([]);
+      expect(sa222BpLeaks.calques).toEqual([]);
+      expect(sa222BpLeaks.slang).toEqual([]);
+
+      // Optional FullHD screenshot capture for v10 visual inspection
+      if (V10_SCREENSHOT_PATH) {
+        fs.mkdirSync(path.dirname(V10_SCREENSHOT_PATH), { recursive: true });
+        await sa222.page.evaluate(() =>
+          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }),
+        );
+        await waitForStableApp(sa222.page);
+        await sa222.page.screenshot({
+          path: V10_SCREENSHOT_PATH,
+          fullPage: false,
+        });
+      }
+
+      sa222.collectors.assertClean('v10-sa222-full-sync');
+    } finally {
+      await sa222.context.close();
+    }
+
+    // --- 12b. SA 333 (/sa-333/): Пламя войны (30/10, 1850/650, 6/5 gems) -> Безграничная мощь (25/15, 1550/920, Мастерский удар + Сокрушение) ---
+    const sa333 = await openIsolatedContext(browser, { width: 1920, height: 1080 });
+    try {
+      await sa333.page.goto(`${BASE_URL}/sa-333/`, { waitUntil: 'networkidle' });
+      await expect(sa333.page.locator('html')).toHaveAttribute('data-spec', 'eo');
+      await waitForStableApp(sa333.page);
+      await assertFullHdSkillsFit(sa333.page, 'v10-sa333-war-flame');
+
+      const hero = sa333.page.locator('#overview');
+      const skills = sa333.page.locator('#skills');
+      const arkPassive = sa333.page.locator('#ark-passive');
+      const statsPanel = skills.locator('.anikka-panel').filter({
+        has: sa333.page.getByRole('heading', { name: 'Характеристики и бижутерия', exact: true }),
+      });
+      const engPanel = skills.locator('.anikka-panel').filter({
+        has: sa333.page.getByRole('heading', { name: 'Гравировки', exact: true }),
+      });
+
+      // Default Пламя войны assertions
+      await expect(hero).toContainText('1850');
+      await expect(hero).toContainText('6 урон / 5 КД');
+      await expect(skills).toContainText('6 урон / 5 КД');
+      await expect(statsPanel).toContainText('1850');
+      await expect(statsPanel).toContainText('650');
+      await expect(engPanel).toContainText('Карающая длань');
+
+      const wfArkText333 = normalizeSpaces(await arkPassive.innerText());
+      expect(wfArkText333).toMatch(/Экспансия\s*140\s*\/\s*140/);
+      expect(wfArkText333).toMatch(/Сноровка\s*30\/30/);
+      expect(wfArkText333).toMatch(/Смертоносность\s*10\/30/);
+      expect(wfArkText333).toMatch(/Отточенные рефлексы\s*2\/2/);
+      expect(wfArkText333).toMatch(/Изнурительные тренировки\s*1\/2/);
+      expect(wfArkText333).toMatch(/Ликование\s*1\/1/);
+      expect(wfArkText333).toMatch(/Сокрушение\s*1\/1/);
+      expect(wfArkText333).toMatch(/Пламя войны\s*2\/2/);
+      expect(wfArkText333).toMatch(/Божественное вдохновение\s*2\/5/);
+
+      // Verify SA 333 6D/5C gems + Mokitoki tripods/runes
+      const illusionCard333 = skills.locator('article[role="button"]', {
+        hasText: 'Запретное святилище',
+      });
+      await expect(illusionCard333).toContainText('14');
+      await expect(illusionCard333).toContainText('Рейде');
+      await expect(illusionCard333.locator('[aria-label^="Самоцвет урона"]')).toHaveCount(1);
+      await expect(illusionCard333.locator('[aria-label^="Самоцвет перезарядки"]')).toHaveCount(1);
+
+      const shadowCard333 = skills.locator('article[role="button"]', {
+        hasText: 'Грозовые раскаты',
+      });
+      await expect(shadowCard333).toContainText('Ульд');
+      await expect(shadowCard333.locator('[aria-label^="Самоцвет"]')).toHaveCount(0);
+
+      // Check Длань судьбы 1-2-1 Мощный удар
+      await skills.locator('article[role="button"]', { hasText: 'Длань судьбы' }).click();
+      await expect(skills).toContainText('Мощный удар');
+      await sa333.page.keyboard.press('Escape');
+
+      // Check Взмах богомола 3-1-2 Мантра защиты
+      await skills.locator('article[role="button"]', { hasText: 'Взмах богомола' }).click();
+      await expect(skills).toContainText('Мантра защиты');
+      await expect(skills).toContainText('Летящая волна');
+      await expect(skills).toContainText('Слабое место');
+      await sa333.page.keyboard.press('Escape');
+
+      // Toggle to Безграничная мощь and assert FULL build sync (25/15, 1/2 + 2/2, Мастерский удар + Сокрушение, 1550/920, FullHD Fit)
+      const boundlessBtn333 = skills
+        .getByRole('group', { name: 'Узел Ступени 5 Экспансии' })
+        .getByRole('button', { name: 'Безграничная мощь', exact: true });
+      await boundlessBtn333.click();
+      await expect(boundlessBtn333).toHaveAttribute('aria-pressed', 'true');
+
+      const bpArkText333 = normalizeSpaces(await arkPassive.innerText());
+      expect(bpArkText333).toMatch(/Экспансия\s*140\s*\/\s*140/);
+      expect(bpArkText333).toMatch(/Сноровка\s*25\/30/);
+      expect(bpArkText333).toMatch(/Смертоносность\s*15\/30/);
+      expect(bpArkText333).toMatch(/Отточенные рефлексы\s*1\/2/);
+      expect(bpArkText333).toMatch(/Изнурительные тренировки\s*2\/2/);
+      expect(bpArkText333).toMatch(/Мастерский удар\s*1\/1/);
+      expect(bpArkText333).toMatch(/Сокрушение\s*1\/1/);
+      expect(bpArkText333).toMatch(/Безграничная мощь\s*2\/2/);
+      expect(bpArkText333).not.toContain('30/30');
+      expect(bpArkText333).not.toContain('Ликование');
+
+      await expect(hero).toContainText('1550');
+      await expect(statsPanel).toContainText('1550');
+      await expect(statsPanel).toContainText('920');
+      await expect(engPanel).toContainText('Карающая длань');
+
+      await assertArkNodesLoaded(
+        sa333.page,
+        [
+          'icons/ark/evo-master-strike.png',
+          'icons/ark/evo-boundless-power.png',
+          'icons/ark/leap-divine-inspiration.png',
+        ],
+        'v10-sa333-bp-icons',
+      );
+      await assertFullHdSkillsFit(sa333.page, 'v10-sa333-boundless-power');
+
+      // Pure RU audit on SA 333 Boundless Power
+      const sa333BpLeaks = findLanguageLeaks(await sa333.page.locator('body').innerText());
+      expect(sa333BpLeaks.korean).toEqual([]);
+      expect(sa333BpLeaks.chinese).toEqual([]);
+      expect(sa333BpLeaks.english).toEqual([]);
+      expect(sa333BpLeaks.calques).toEqual([]);
+      expect(sa333BpLeaks.slang).toEqual([]);
+
+      sa333.collectors.assertClean('v10-sa333-full-sync');
+    } finally {
+      await sa333.context.close();
     }
   });
 });

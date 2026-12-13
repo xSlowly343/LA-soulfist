@@ -105,10 +105,16 @@ export function ArkPassiveSection({
   const [expandedNodeKey, setExpandedNodeKey] = useState<string | null>(null);
   const idPrefix = useId();
 
-  // Подмена узла Ст. 5 Экспансии («Пламя войны» / «Безграничная мощь») с сохранением 140/140 оч.
+  // Полная подмена ветки Экспансии («Пламя войны» / «Безграничная мощь») с сохранением 140/140 оч.
   const resolvedArkPassive = useMemo<ArkPassiveTreeData>(() => {
     if (!evoT5Variant) {
       return arkPassive;
+    }
+    if (evoT5Variant.evolutionBranch) {
+      return {
+        ...arkPassive,
+        evolution: evoT5Variant.evolutionBranch,
+      };
     }
     const evoNodes = arkPassive.evolution.nodes;
     const hasTier5 = evoNodes.some((node) => node.tier === 5);
@@ -128,18 +134,24 @@ export function ArkPassiveSection({
   // Сброс раскрытого узла при смене сборки
   useEffect(() => {
     setExpandedNodeKey(null);
-  }, [arkPassive, buildTitle]);
+  }, [buildTitle]);
 
-  // Если раскрыт узел Ст. 5 Экспансии, синхронизируем его при переключении T5-варианта
+  // Синхронизация раскрытого узла при переключении T5-варианта (замена T5 или закрытие отсутствующего узла)
   useEffect(() => {
     if (!evoT5Variant) return;
     setExpandedNodeKey((prev) => {
+      if (!prev) return null;
       if (prev === 'evolution:evo-war-flame' || prev === 'evolution:evo-boundless-power') {
         return getNodeKey('evolution', evoT5Variant.node.id);
       }
+      if (prev.startsWith('evolution:')) {
+        const nodeId = prev.slice('evolution:'.length);
+        const stillExists = resolvedArkPassive.evolution.nodes.some((n) => n.id === nodeId);
+        return stillExists ? prev : null;
+      }
       return prev;
     });
-  }, [evoT5Variant]);
+  }, [evoT5Variant, resolvedArkPassive.evolution.nodes]);
 
   // Закрытие раскрытой карточки по Escape
   useEffect(() => {

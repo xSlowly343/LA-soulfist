@@ -1,5 +1,4 @@
 import type {
-  ArkPassiveNode,
   BuildConfig,
   CoreId,
   EngravingEntry,
@@ -9,10 +8,17 @@ import type {
   RuneEntry,
   SkillEntry,
   SpecId,
+  StatAllocation,
   TripodEntry,
 } from '@/types/soulfist';
 import { ARK_GRID_BUILDS } from './arkGrid';
-import { ARK_PASSIVE_TREES } from './arkPassive';
+import {
+  ARK_PASSIVE_TREES,
+  EVO_T5_BOUNDLESS_POWER_NODE,
+  EVO_T5_WAR_FLAME_NODE,
+  SA_222_EVOLUTION_BRANCHES,
+  SA_333_EVOLUTION_BRANCHES,
+} from './arkPassive';
 import {
   BUILD_CODE_RS_111,
   BUILD_CODE_RS_222,
@@ -30,88 +36,12 @@ import { ROTATIONS_BY_BUILD } from './rotations';
 const PATCH_VERSION = 'Декабрь 2026 (патч «Повелитель времени»)';
 
 /* ==========================================================================
-   Экспансия Ст. 5: «Пламя войны» и «Безграничная мощь» (SA 222 и SA 333)
+   Актуальные линии полировки бижутерии Т4 (без боевых характеристик!)
    ========================================================================== */
 
-const EVO_T5_WAR_FLAME_NODE: ArkPassiveNode = {
-  id: 'evo-war-flame',
-  category: 'evolution',
-  tier: 5,
-  name: { ru: 'Пламя войны' },
-  iconKey: 'evo-war-flame',
-  points: 2,
-  maxPoints: 2,
-  pointCostPerRank: 15,
-  spentPoints: 30,
-  effect:
-    'Экспансивный урон повышается на 12,0%, а эффективность стигмы – на 8,0%. В начале боя на вашего персонажа накладывается максимальный уровень эффекта «Пламя войны II». Три уровня эффекта теряются, если персонажа собьют с ног. Каждые две секунды один уровень эффекта восстанавливается. «Пламя войны II»: каждый уровень эффекта повышает экспансивный урон на 1,5%, а эффективность стигмы – на 2,0% (суммируется до 6 раз).',
-  highlight: true,
-};
-
-const EVO_T5_BOUNDLESS_POWER_NODE: ArkPassiveNode = {
-  id: 'evo-boundless-power',
-  category: 'evolution',
-  tier: 5,
-  name: { ru: 'Безграничная мощь' },
-  iconKey: 'evo-boundless-power',
-  points: 2,
-  maxPoints: 2,
-  pointCostPerRank: 15,
-  spentPoints: 30,
-  effect:
-    'Экспансивный урон повышается на 15,0%. Вероятность критического удара ограничивается до 80,0%, и экспансивный урон дополнительно повышается на 150,0% от превышения этого значения (вплоть до +75,0%).',
-  highlight: true,
-};
-
-const SA_222_EVO_T5_VARIANTS: Record<EvolutionT5Id, EvolutionT5VariantData> = {
-  'war-flame': {
-    id: 'war-flame',
-    label: 'Пламя войны',
-    node: EVO_T5_WAR_FLAME_NODE,
-    whenToPick:
-      'Выбирайте «Пламя войны» при 0–1 крит-синергии в группе ради стабильного крита «Венца отступника» и максимальной скорости от 30 Сноровки.',
-    statNote:
-      'Полная Сноровка (30 Сноровки и 10 Смертоносности); в Ст. 4 берут «Ликование» 1/1, в гравировках оставляют «Моргенштерн».',
-    critNote:
-      'Без капа КШ (85–100% в бою); защита от контроля «Короны для монаха» помогает сохранять 6 стаков.',
-  },
-  'boundless-power': {
-    id: 'boundless-power',
-    label: 'Безграничная мощь',
-    node: EVO_T5_BOUNDLESS_POWER_NODE,
-    whenToPick:
-      'Выбирайте «Безграничную мощь» при 110–120%+ суммарного КШ (полукрит или 1–2 крит-синергии) и когда не хотите терять стаки от сбитий с ног.',
-    statNote:
-      'Полукрит 20/20 или 15/25 (держите не ниже 1 515 Сноровки для 140% скорости под «Неутомимый натиск»); в Ст. 2 «Отточенные рефлексы» 2/2, в Ст. 4 часто «Мастерский удар», в Прогрессе можно заменить «Небесный шаг» на «Демонстрацию могущества».',
-    critNote:
-      'Жёсткий кап 80% КШ с конвертацией 150% перекапа в экспансивный урон; часть игроков меняет «Моргенштерн» на «Голема».',
-  },
-};
-
-const SA_333_EVO_T5_VARIANTS: Record<EvolutionT5Id, EvolutionT5VariantData> = {
-  'war-flame': {
-    id: 'war-flame',
-    label: 'Пламя войны',
-    node: EVO_T5_WAR_FLAME_NODE,
-    whenToPick:
-      'Выбирайте «Пламя войны» как стандартный вариант под 0–1 крит-синергию ради максимальной Сноровки и стабильных критов 3-й «Печати Двух Начал».',
-    statNote:
-      'Строго 30 Сноровки и 10 Смертоносности плюс «Изнурительные тренировки» 2/2 для безотказного 6,75-секундного ритма «Печати Двух Начал».',
-    critNote:
-      'Без ограничения КШ (85–100% в бою); +30% КУ Звезды и «Моргенштерн» работают почти на каждом ударе.',
-  },
-  'boundless-power': {
-    id: 'boundless-power',
-    label: 'Безграничная мощь',
-    node: EVO_T5_BOUNDLESS_POWER_NODE,
-    whenToPick:
-      'Выбирайте «Безграничную мощь» при 110–120%+ суммарного КШ с группой (1–2 крит-синергии) или на боссах с частыми сбитиями с ног, где у 333 нет защиты от контроля.',
-    statNote:
-      'Полукрит 15/25 или 20/20 (минимум 1 515 Сноровки под «Неутомимый натиск», желательны 9–10 самоцветы Огня и «Изнурительные тренировки» 2/2); в Ст. 2 «Отточенные рефлексы» 2/2, возможна замена «Моргенштерна» на «Голема».',
-    critNote:
-      'Ноль потерь стаков от сбитий с ног и сильный прирост от крит-синергий, но 20% ударов не критуют.',
-  },
-};
+const T4_NECKLACE_POLISH = 'Урон по врагам +2,0% и Доп. урон +2,6% (выс.)';
+const T4_EARRINGS_POLISH = 'Сила оружия +3,0% и Сила атаки +1,55% (выс.)';
+const T4_RINGS_POLISH = 'Шанс крит. удара +1,55% и Крит. урон +4,0% (выс.)';
 
 /* ==========================================================================
    Официальные руны русской версии
@@ -153,11 +83,11 @@ const RUNES = {
     iconKey: 'bleed',
     reason,
   }),
-  rageLeg: (reason: string): RuneEntry => ({
-    id: 'rage',
-    name: { ru: 'Раш', slang: 'Легендарная' },
+  poisonLeg: (reason: string): RuneEntry => ({
+    id: 'poison',
+    name: { ru: 'Эйтур', slang: 'Легендарная' },
     rarity: 'legendary',
-    iconKey: 'rage',
+    iconKey: 'poison',
     reason,
   }),
   swiftOverwhelm: (reason: string): RuneEntry => ({
@@ -239,7 +169,7 @@ const RS_ENGRAVINGS: EngravingEntry[] = [
   },
 ];
 
-const SA_ENGRAVINGS: EngravingEntry[] = [
+const SA_BASE_ENGRAVINGS: EngravingEntry[] = [
   {
     id: 'grudge',
     name: { ru: 'Титаноборец' },
@@ -264,17 +194,6 @@ const SA_ENGRAVINGS: EngravingEntry[] = [
       'Приоритет №1 для реликтовых книг Т4: +20% КШ и +5,4% силы атаки на 6 стаках. В «Пути Отрешения» поддерживается без перерыва благодаря быстрому темпу обычных умений.',
   },
   {
-    id: 'keen-blunt-weapon',
-    name: { ru: 'Моргенштерн' },
-    iconKey: 'keen-blunt-weapon',
-    priority: 'mandatory',
-    relicBonus: '+52% КУ',
-    relicPenalty: '10% шанс нанести −20% урона (выгодно от 70%+ КШ)',
-    levelNote: 'Реликт',
-    summary:
-      'Крупный прирост критического урона (+52% КУ); отлично сочетается с +15% КШ от «Круговорота шэнь», +24% от «Взрывного натиска» и +20% от «Адреналина».',
-  },
-  {
     id: 'raid-captain',
     name: { ru: 'Неутомимый натиск' },
     iconKey: 'raid-captain',
@@ -283,8 +202,23 @@ const SA_ENGRAVINGS: EngravingEntry[] = [
     relicPenalty: '48% от бонуса скорости бега (полный бонус при 140% скорости)',
     levelNote: 'Реликт',
     summary:
-      'Профильная гравировка «Пути Отрешения»: до +19,2% урона при 140% скорости передвижения (с 1 800+ Сноровки, поддержкой +9% и пиром +5%) без каких-либо штрафов.',
+      'Профильная гравировка «Пути Отрешения»: до +19,2% урона при 140% скорости передвижения (со Сноровкой, поддержкой +9% и пиром +5%) без каких-либо штрафов.',
   },
+  {
+    id: 'keen-blunt-weapon',
+    name: { ru: 'Моргенштерн' },
+    iconKey: 'keen-blunt-weapon',
+    priority: 'mandatory',
+    relicBonus: '+52% КУ',
+    relicPenalty: '10% шанс нанести −20% урона (выгодно от 70%+ КШ)',
+    levelNote: 'Реликт',
+    summary:
+      'Крупный прирост критического урона (+52% КУ); отлично сочетается с +15% КШ от «Круговорота шэнь», +24% от «Взрывного натиска» и +20% от «Адреналина». Сохраняется и в «Безграничной мощи».',
+  },
+];
+
+const SA_ENGRAVINGS: EngravingEntry[] = [
+  ...SA_BASE_ENGRAVINGS,
   {
     id: 'mass-increase',
     name: { ru: 'Карающая длань' },
@@ -294,17 +228,184 @@ const SA_ENGRAVINGS: EngravingEntry[] = [
     relicPenalty: 'Скорость атаки −10%',
     levelNote: 'Реликт',
     summary:
-      'Максимум прямого урона (+19% по врагам) при 1 800+ Сноровки. Удобные замены: «Голем» (+17% урона по врагам, −25% входящего исцеления) или «Бравада» (+17% при здоровье от 65%). При нехватке КШ ситуативно подходит «Скальпель» (+21% КШ, −6% КУ).',
+      'Максимум прямого урона (+19% по врагам) при высокой Сноровке. Удобные замены: «Голем» (+17% урона по врагам, −25% входящего исцеления) или «Бравада» (+17% при здоровье от 65%).',
+  },
+];
+
+const SA_222_BOUNDLESS_ENGRAVINGS: EngravingEntry[] = [
+  ...SA_BASE_ENGRAVINGS,
+  {
+    id: 'cursed-doll',
+    name: { ru: 'Голем' },
+    iconKey: 'cursed-doll',
+    priority: 'core',
+    relicBonus: '+17% урона по врагам',
+    relicPenalty: 'Эффективность входящего исцеления −25%',
+    levelNote: 'Реликт',
+    summary:
+      'Заменяет «Карающую длань» в полукрит-варианте SA 222 «Безграничная мощь»: при ~1 350 Сноровки снимает штраф −10% скорости атаки, сохраняя плавные анимации обычных умений. При линии скорости на браслете можно оставить «Карающую длань» (+19%).',
   },
 ];
 
 /* ==========================================================================
-   Актуальные линии полировки бижутерии Т4 (без боевых характеристик!)
+   Экспансия Ст. 5: полные сборки «Пламя войны» и «Безграничная мощь» (SA 222 и SA 333)
    ========================================================================== */
 
-const T4_NECKLACE_POLISH = 'Урон по врагам +2,0% и Доп. урон +2,6% (выс.)';
-const T4_EARRINGS_POLISH = 'Сила оружия +3,0% и Сила атаки +1,55% (выс.)';
-const T4_RINGS_POLISH = 'Шанс крит. удара +1,55% и Крит. урон +4,0% (выс.)';
+const SA_222_STATS_WAR_FLAME: StatAllocation = {
+  crit: 660,
+  specialization: 70,
+  swiftness: 1810,
+  necklace: T4_NECKLACE_POLISH,
+  earrings: T4_EARRINGS_POLISH,
+  rings: T4_RINGS_POLISH,
+  braceletTips: [
+    'Сноровка + Смертоносность (30/10), КШ (+1,5% крит.)',
+    'Линии урона: КШ (+1,5% крит.), КУ (+1,5% крит.), сила оружия и доп. урон; питомец на Сноровку',
+    'При замене «Карающей длани» на «Голема» (+17%) анимации обычных умений ощущаются плавнее',
+  ],
+  summary:
+    'Экспансия Ст. 1: 30 Сноровки и 10 Смертоносности (~1 810 Сноровки / 660 Смертоносности с браслетом и питомцем на Сноровку). В Становлении Ст. 4 — «Три ступени Отрешения» 2/5. На бижутерии Т4 только линии полировки.',
+};
+
+const SA_222_STATS_BOUNDLESS: StatAllocation = {
+  crit: 1180,
+  specialization: 70,
+  swiftness: 1350,
+  necklace: T4_NECKLACE_POLISH,
+  earrings: T4_EARRINGS_POLISH,
+  rings: T4_RINGS_POLISH,
+  braceletTips: [
+    'Сноровка + Смертоносность (20/20), КШ (+1,5% крит.)',
+    'Линии браслета: КШ (+1,5% крит.) усиливает конвертацию «Безграничной мощи», а скорость атаки/бега +4–6% закрывает 140% под «Неутомимый натиск»',
+    'Диапазон полукрита 19–21 / 21–19 под 112–120% собственного КШ; вариант 15/25 берут только с питомцем на Смертоносность или двойным браслетом на КШ',
+  ],
+  summary:
+    'Экспансия Ст. 1: полукрит 20 Сноровки и 20 Смертоносности (диапазон 19–21 / 21–19, ~1 350 Сноровки / 1 180 Смертоносности) для выхода на 112–120% собственного КШ и полного бонуса +75% экспансивного урона. В Ст. 4 — «Ликование» и «Мастерский удар».',
+};
+
+const SA_222_BREAKPOINTS_WAR_FLAME: string[] = [
+  'Никогда не вставляйте обычные умения между «Шагом», «Касанием» и «Венцом отступника» — «Сокровище отрёкшихся» режет их урон на 80% до сдачи «Венца»',
+  'Всегда копите полные 30 000 шэнь (3 сегмента), чтобы «Воля на кончиках пальцев» (17 оч.) дала +12,5% урона всей серии',
+  'Сдавайте «Шаг — Касание — Венец» единым залпом за 1,5 сек под защитой от контроля («Корона для монаха») и «Сакральным щитом» (−50% урона)',
+  'В Ст. 1 Экспансии держите 30 Сноровки / 10 Смертоносности, 7-й самоцвет Огня ставьте на «Мерцающий шаг», а в Становлении Ст. 4 берите «Три ступени Отрешения» 2/5',
+];
+
+const SA_222_BREAKPOINTS_BOUNDLESS: string[] = [
+  'Держите полукрит 20 Сноровки / 20 Смертоносности (диапазон 19–21 / 21–19) и Ст. 4 «Ликование» + «Мастерский удар» — это выводит собственный КШ на 112–120% для капа +75% экспансивного урона',
+  'При ~1 350 Сноровки ставьте 5-й гравировкой «Голема» (+17%) вместо «Карающей длани» ради комфортной скорости атаки; линия скорости на браслете закрывает 140% бега под «Неутомимый натиск»',
+  'Никогда не вставляйте обычные умения между «Шагом», «Касанием» и «Венцом отступника» — «Сокровище отрёкшихся» режет их урон на 80% до сдачи «Венца»',
+  'Всегда копите полные 30 000 шэнь (3 сегмента) и держите 7-й самоцвет Огня на «Мерцающем шаге» для быстрого оборота шкалы',
+];
+
+const SA_333_STATS_WAR_FLAME: StatAllocation = {
+  crit: 650,
+  specialization: 70,
+  swiftness: 1850,
+  necklace: T4_NECKLACE_POLISH,
+  earrings: T4_EARRINGS_POLISH,
+  rings: T4_RINGS_POLISH,
+  braceletTips: [
+    'Сноровка + Смертоносность (30/10), КШ и КУ (+1,5%)',
+    'Характеристики: максимум Сноровки (1 810–1 850+) и Смертоносность, питомец на Сноровку; линии КШ, КУ и силы оружия под «Печать Двух Начал» (+30% КУ от Звезды)',
+  ],
+  summary:
+    'Экспансия Ст. 1: 30 Сноровки и 10 Смертоносности (~1 850 Сноровки / 650 Смертоносности), Ст. 2 — «Отточенные рефлексы» 2/2 и «Изнурительные тренировки» 1/2 (при 8-х камнях КД допустимо 1/2 и 2/2). На бижутерии Т4 только линии полировки.',
+};
+
+const SA_333_STATS_BOUNDLESS: StatAllocation = {
+  crit: 920,
+  specialization: 70,
+  swiftness: 1550,
+  necklace: T4_NECKLACE_POLISH,
+  earrings: T4_EARRINGS_POLISH,
+  rings: T4_RINGS_POLISH,
+  braceletTips: [
+    'Сноровка (≥1 510) + Смертоносность, 1–2 линии КШ',
+    'Характеристики: Сноровка и Смертоносность (Ст. 1: 25/15, питомец на Сноровку); 1–2 линии КШ (+3,4–5% и +1,5% крит.) выводят на кап 120% с 1 крит-синергией',
+  ],
+  summary:
+    'Экспансия Ст. 1: 25 Сноровки и 15 Смертоносности (~1 550 Сноровки / 920 Смертоносности — держите не ниже 1 510 Сноровки под 6,75-секундный ритм Печати и 140% бега). В Ст. 2 — «Изнурительные тренировки» 2/2, в Ст. 4 — «Мастерский удар» и «Сокрушение».',
+};
+
+const SA_333_BREAKPOINTS_WAR_FLAME: string[] = [
+  'Сдавайте каждый удар отступника через 0,7 сек ПОСЛЕ «Печати Двух Начал» — так вы успеваете 3 Печати за один оборот 30 000 шэнь',
+  'Не переходите в 333 без 17 оч. «Точки равновесия» и «Баланса энергий», 1 800+ Сноровки и 6-го самоцвета Рока на «Запретное святилище»',
+  'На неуязвимости босса набивайте в воздух 30 000 шэнь и 5 обычных умений — на открытии босса связка «Шаг — Печать — Касание — Венец» откатывает вторую Печать за 3,5 сек',
+  'В отличие от 222, здесь нет защиты от контроля на ударах отступника — внимательнее следите за атаками босса',
+];
+
+const SA_333_BREAKPOINTS_BOUNDLESS: string[] = [
+  'Держите не ниже 1 510 Сноровки (Ст. 1: 25/15) и «Изнурительные тренировки» 2/2 — это сохраняет 140% скорости бега под «Неутомимый натиск» и 6,75-секундный ритм Печати',
+  'Связка Ст. 4 «Мастерский удар» + «Сокрушение» даёт 105–109% собственного КШ и выходит на кап 120% с одной крит-синергией в группе',
+  'Сдавайте каждый удар отступника через 0,7 сек ПОСЛЕ «Печати Двух Начал», чтобы успевать 3 Печати за один оборот 30 000 шэнь',
+  'Отсутствие стаков «Пламени войны II» снимает штраф при сбитии с ног на боссах, где у 333 нет защиты от контроля',
+];
+
+const SA_222_EVO_T5_VARIANTS: Record<EvolutionT5Id, EvolutionT5VariantData> = {
+  'war-flame': {
+    id: 'war-flame',
+    label: 'Пламя войны',
+    node: EVO_T5_WAR_FLAME_NODE,
+    evolutionBranch: SA_222_EVOLUTION_BRANCHES['war-flame'],
+    stats: SA_222_STATS_WAR_FLAME,
+    engravings: SA_ENGRAVINGS,
+    keyBreakpoints: SA_222_BREAKPOINTS_WAR_FLAME,
+    whenToPick:
+      'Основной вариант SA 222 с 30 Сноровки: максимальная скорость откатов, 140% бега с запасом и стабильные криты «Венца отступника» при 0–1 крит-синергии.',
+    statNote:
+      '1 810 Сноровки / 660 Смертоносности (Ст. 1: 30/10), Ст. 4 «Ликование» + «Сокрушение»; 5-я гравировка — «Карающая длань».',
+    critNote:
+      '89–95% собственного КШ без капа; защита от контроля «Короны для монаха» помогает сохранять 6 стаков «Пламени войны II».',
+  },
+  'boundless-power': {
+    id: 'boundless-power',
+    label: 'Безграничная мощь',
+    node: EVO_T5_BOUNDLESS_POWER_NODE,
+    evolutionBranch: SA_222_EVOLUTION_BRANCHES['boundless-power'],
+    stats: SA_222_STATS_BOUNDLESS,
+    engravings: SA_222_BOUNDLESS_ENGRAVINGS,
+    keyBreakpoints: SA_222_BREAKPOINTS_BOUNDLESS,
+    whenToPick:
+      'Полукрит-вариант SA 222 без потери стаков при сбитии с ног: полный бонус +75% экспансивного урона при 112–120% собственного КШ.',
+    statNote:
+      '1 350 Сноровки / 1 180 Смертоносности (Ст. 1: 20/20, диапазон 19–21 / 21–19), Ст. 4 «Ликование» + «Мастерский удар»; 5-я гравировка — «Голем» (+17%).',
+    critNote:
+      'Жёсткий кап 80% КШ с конвертацией 150% превышения в экспансивный урон (максимум на 120% КШ); «Моргенштерн» и «Неутомимый натиск» сохраняются.',
+  },
+};
+
+const SA_333_EVO_T5_VARIANTS: Record<EvolutionT5Id, EvolutionT5VariantData> = {
+  'war-flame': {
+    id: 'war-flame',
+    label: 'Пламя войны',
+    node: EVO_T5_WAR_FLAME_NODE,
+    evolutionBranch: SA_333_EVOLUTION_BRANCHES['war-flame'],
+    stats: SA_333_STATS_WAR_FLAME,
+    engravings: SA_ENGRAVINGS,
+    keyBreakpoints: SA_333_BREAKPOINTS_WAR_FLAME,
+    whenToPick:
+      'Основной вариант SA 333 с 30 Сноровки: безотказный 6,75-секундный ритм «Печати Двух Начал» и стабильные криты без ограничения КШ.',
+    statNote:
+      '1 850 Сноровки / 650 Смертоносности (Ст. 1: 30/10), Ст. 2 «Отточенные рефлексы» 2/2 + «Изнурительные тренировки» 1/2, Ст. 4 «Ликование» + «Сокрушение».',
+    critNote:
+      '88–94% собственного КШ без капа; +30% КУ Звезды «Спираль тьмы и света» и «Моргенштерн» работают почти на каждом ударе.',
+  },
+  'boundless-power': {
+    id: 'boundless-power',
+    label: 'Безграничная мощь',
+    node: EVO_T5_BOUNDLESS_POWER_NODE,
+    evolutionBranch: SA_333_EVOLUTION_BRANCHES['boundless-power'],
+    stats: SA_333_STATS_BOUNDLESS,
+    engravings: SA_ENGRAVINGS,
+    keyBreakpoints: SA_333_BREAKPOINTS_BOUNDLESS,
+    whenToPick:
+      'Вариант SA 333 под 1–2 крит-синергии и боссов с частыми сбитиями с ног, где у 333 нет защиты от контроля на ударах отступника.',
+    statNote:
+      '1 550 Сноровки / 920 Смертоносности (Ст. 1: 25/15, не ниже 1 510 Сноровки), Ст. 2 «Отточенные рефлексы» 1/2 + «Изнурительные тренировки» 2/2, Ст. 4 «Мастерский удар» + «Сокрушение».',
+    critNote:
+      '105–109% собственного КШ (с 1 крит-синергией — 115–119%); 30/10 допустимо только с двойным браслетом на КШ.',
+  },
+};
 
 /* ==========================================================================
    Фабрики умений (сверено по Mokitoki.ru и Lost Ark Codex RU)
@@ -613,7 +714,33 @@ function skillSkysplittingFist(opts: {
   roleSummary: string;
   coreDeltaNote?: string;
   shenGain?: number;
+  tier1Variant?: 'power' | 'shield';
 }): SkillEntry {
+  const isPower = opts.tier1Variant === 'power';
+  const tier1Tripod: TripodEntry = isPower
+    ? {
+        tier: 1,
+        slot: 1,
+        name: { ru: 'Разрушительная мощь' },
+        effect: 'Усиливает прямой урон и пробивную силу удара в цикле набора шэнь.',
+        alternative: {
+          slot: 3,
+          name: { ru: 'Мантра защиты' },
+          reason: 'Даёт защитный щит при разменах на опасных механиках босса.',
+        },
+      }
+    : {
+        tier: 1,
+        slot: 3,
+        name: { ru: 'Мантра защиты' },
+        effect: 'Накладывает защитный щит при применении — надёжный выбор для разменов вплотную к боссу.',
+        alternative: {
+          slot: 1,
+          name: { ru: 'Разрушительная мощь' },
+          reason: 'Повышает прямой урон при уверенном уклонении от атак.',
+        },
+      };
+
   return {
     id: 'skysplitting-fist',
     name: { ru: 'Взмах богомола' },
@@ -623,25 +750,20 @@ function skillSkysplittingFist(opts: {
     skillRole: 'martial',
     shenGain: opts.shenGain,
     level: opts.level,
-    tripodCode: '3-1-2',
+    tripodCode: isPower ? '1-1-2' : '3-1-2',
     tripods: [
-      {
-        tier: 1,
-        slot: 3,
-        name: { ru: 'Быстрый удар' },
-        effect: 'Ускоряет замах для плотного встраивания в цикл обычных умений.',
-      },
+      tier1Tripod,
       {
         tier: 2,
         slot: 1,
-        name: { ru: 'Уязвимость' },
-        effect: 'Повышает урон по боссам, невосприимчивым к отталкиванию.',
+        name: { ru: 'Летящая волна' },
+        effect: 'Усиливает волну удара, дальность попадания и урон по боссу.',
       },
       {
         tier: 3,
         slot: 2,
-        name: { ru: 'Прорыв' },
-        effect: 'Максимизирует урон, разрушение 2 ур. и восстановление ресурса.',
+        name: { ru: 'Слабое место' },
+        effect: 'Максимизирует урон по боссам, разрушение 2 ур. и восстановление ресурса.',
       },
     ],
     rune: opts.rune,
@@ -746,28 +868,28 @@ function skillMercilessPummel(opts: {
       {
         tier: 2,
         slot: 1,
-        name: { ru: 'Атака двойником' },
-        effect: 'Заметно повышает урон серии ценой +5,0 сек к базовому КД (с 30 до 35 сек).',
+        name: { ru: 'Удар с разворота' },
+        effect: 'Повышает урон серии (+145%) ценой +10,0 сек к базовому КД.',
       },
       {
         tier: 3,
         slot: 2,
         name: { ru: 'Силовые вихри' },
-        effect: 'Максимизирует урон и набор энергии шэнь (+1 384 ед.).',
+        effect: 'Дополнительно усиливает урон (+144% при +5,0 сек КД) и набор энергии шэнь (+1 384 ед.).',
       },
     ],
     rune: opts.rune,
     gems: opts.gems,
     usesCdGem: opts.gems.includes('cooldown'),
     baseCooldownSec: 30,
-    tripodCdDeltaSec: 5,
+    tripodCdDeltaSec: 15,
     kiCost: -293,
     stagger: 'mid',
     destruction: 1,
     superArmor: 'paralysis',
     tags: ['sustain', 'burst', 'stagger', 'paralysis-immune', 'hit-master'],
     roleSummary:
-      'Один из трёх главных боевых навыков «Пути Отрешения» (база 30 сек, с Т2 +5 сек = 35 сек; +1 384 шэнь).',
+      'Один из трёх главных боевых навыков «Пути Отрешения» (база 30 сек, +10 сек от Т2 «Удар с разворота» и +5 сек от Т3 «Силовые вихри»; +1 384 шэнь).',
     coreDeltaNote: opts.coreDeltaNote,
     damageSharePct: opts.damageSharePct,
     codexUrl: 'https://lostarkcodex.com/ru/skill/24210/',
@@ -779,7 +901,23 @@ function skillCelestialPalm(opts: {
   rune: RuneEntry;
   damageSharePct: number;
   coreDeltaNote?: string;
+  tier1Variant?: 'cd' | 'damage';
 }): SkillEntry {
+  const isDamage = opts.tier1Variant === 'damage';
+  const tier1Tripod: TripodEntry = isDamage
+    ? {
+        tier: 1,
+        slot: 1,
+        name: { ru: 'Мощный удар' },
+        effect: 'Повышает прямой урон «Длани судьбы» на +60,0% — главный выбор под Самоцвет неумолимого рока.',
+      }
+    : {
+        tier: 1,
+        slot: 2,
+        name: { ru: 'Контроль дыхания' },
+        effect: 'Сокращает базовый откат на 7,0 сек (с 20 до 13 сек) — ускоряет набор 30 000 шэнь и срез −5% КД остальных умений.',
+      };
+
   return {
     id: 'celestial-palm',
     name: { ru: 'Длань судьбы' },
@@ -789,14 +927,9 @@ function skillCelestialPalm(opts: {
     skillRole: 'martial',
     shenGain: 1262,
     level: 14,
-    tripodCode: '2-2-1',
+    tripodCode: isDamage ? '1-2-1' : '2-2-1',
     tripods: [
-      {
-        tier: 1,
-        slot: 2,
-        name: { ru: 'Контроль дыхания' },
-        effect: 'Удобная дальность наведения по движущемуся боссу.',
-      },
+      tier1Tripod,
       {
         tier: 2,
         slot: 2,
@@ -814,13 +947,15 @@ function skillCelestialPalm(opts: {
     gems: opts.gems,
     usesCdGem: opts.gems.includes('cooldown'),
     baseCooldownSec: 20,
+    tripodCdDeltaSec: isDamage ? 0 : -7,
     kiCost: -267,
     stagger: 'mid',
     destruction: 2,
     superArmor: 'none',
     tags: ['sustain', 'destruction', 'stagger', 'hit-master'],
-    roleSummary:
-      'Быстрый дистанционный удар по области (базовый КД 20 сек, разрушение 2 ур., +1 262 шэнь).',
+    roleSummary: isDamage
+      ? 'Сильный дистанционный удар по области (база 20 сек, +60% урона от Т1 «Мощный удар», разрушение 2 ур., +1 262 шэнь).'
+      : 'Быстрый дистанционный удар по области (база 20 сек, 13 сек с Т1 «Контроль дыхания» −7 сек, разрушение 2 ур., +1 262 шэнь).',
     coreDeltaNote: opts.coreDeltaNote,
     damageSharePct: opts.damageSharePct,
     codexUrl: 'https://lostarkcodex.com/ru/skill/24120/',
@@ -841,7 +976,7 @@ function skillIllusionStrike(opts: {
     skillSchool: 'martial',
     skillRole: 'martial',
     shenGain: 1588,
-    level: 10,
+    level: 14,
     tripodCode: '1-3-2',
     tripods: [
       {
@@ -873,7 +1008,7 @@ function skillIllusionStrike(opts: {
     superArmor: 'none',
     tags: ['sustain', 'hit-master'],
     roleSummary:
-      'Быстрое обычное умение (базовый КД 24 сек, +1 588 шэнь); удобно поддерживает кровотечение от руны «Джар».',
+      'Быстрое обычное умение 14 ур. (базовый КД 24 сек, +1 588 шэнь) для стабильного урона и быстрого наполнения шкалы Отрешения.',
     coreDeltaNote: opts.coreDeltaNote,
     damageSharePct: opts.damageSharePct,
     codexUrl: 'https://lostarkcodex.com/ru/skill/24290/',
@@ -881,6 +1016,7 @@ function skillIllusionStrike(opts: {
 }
 
 function skillShadowbreaker(opts: {
+  level?: number;
   gems: ('damage' | 'cooldown')[];
   rune: RuneEntry;
   damageSharePct: number;
@@ -894,26 +1030,26 @@ function skillShadowbreaker(opts: {
     skillSchool: 'martial',
     skillRole: 'martial',
     shenGain: 1191,
-    level: 10,
+    level: opts.level ?? 10,
     tripodCode: '1-2-1',
     tripods: [
       {
         tier: 1,
         slot: 1,
-        name: { ru: 'Легкая мишень' },
-        effect: 'Делает ближний выпад мгновенным в плотной ротации.',
+        name: { ru: 'Монашеская стойкость' },
+        effect: 'Даёт защиту от ошеломления во время применения — выпад не сбивается мелкими ударами босса.',
       },
       {
         tier: 2,
         slot: 2,
-        name: { ru: 'Неукротимый дух' },
-        effect: 'Повышает устойчивость и удобство применения вплотную к боссу.',
+        name: { ru: 'Тактическое превосходство' },
+        effect: 'Увеличивает прямой урон ближнего выпада и усиливает вклад в изнурение.',
       },
       {
         tier: 3,
         slot: 1,
-        name: { ru: 'Усиление' },
-        effect: 'Добавляет завершающий урон без затягивания анимации (на жёстких проверках изнурения заменяется на «Волну увечий»).',
+        name: { ru: 'Сокрушительный напор' },
+        effect: 'Добавляет завершающий удар без затягивания анимации (на жёстких проверках изнурения заменяется на «Волну увечий»).',
       },
     ],
     rune: opts.rune,
@@ -923,10 +1059,10 @@ function skillShadowbreaker(opts: {
     kiCost: -252,
     stagger: 'mid',
     destruction: 0,
-    superArmor: 'none',
-    tags: ['sustain', 'stagger', 'hit-master'],
+    superArmor: 'paralysis',
+    tags: ['sustain', 'stagger', 'paralysis-immune', 'hit-master'],
     roleSummary:
-      'Короткий КД 16 сек (+1 191 шэнь) для среза −5% КД в 222 и счётчика 5 умений в 333. На тяжёлых проверках изнурения заменяется на «Волну увечий».',
+      'Короткий КД 16 сек (+1 191 шэнь) со стойкостью к ошеломлению для среза −5% КД в 222 и счётчика 5 умений в 333. На тяжёлых проверках изнурения заменяется на «Волну увечий».',
     coreDeltaNote: opts.coreDeltaNote,
     damageSharePct: opts.damageSharePct,
     codexUrl: 'https://lostarkcodex.com/ru/skill/24200/',
@@ -935,6 +1071,7 @@ function skillShadowbreaker(opts: {
 
 function skillFlashStep(opts: {
   level?: number;
+  gems?: ('damage' | 'cooldown')[];
   tier3?: { slot: 1 | 2 | 3; name: string; effect: string };
   roleSummary: string;
   coreDeltaNote?: string;
@@ -966,6 +1103,8 @@ function skillFlashStep(opts: {
       : []),
   ];
 
+  const gems = opts.gems ?? [];
+
   return {
     id: 'flash-step',
     name: { ru: 'Мерцающий шаг' },
@@ -980,8 +1119,8 @@ function skillFlashStep(opts: {
     rune: RUNES.quickRechargeLeg(
       'Три рывка дают 3 независимых шанса срабатывания руны «Рейде» (−16% КД всех умений).',
     ),
-    gems: [],
-    usesCdGem: false,
+    gems,
+    usesCdGem: gems.includes('cooldown'),
     baseCooldownSec: 12,
     kiCost: -225,
     stagger: 'none',
@@ -1010,20 +1149,26 @@ function skillBoltingCrash(opts: {
     skillSchool: 'martial',
     skillRole: 'martial',
     shenGain: opts.shenGain,
-    level: 7,
-    tripodCode: '1-1',
+    level: 10,
+    tripodCode: '1-1-1',
     tripods: [
       {
         tier: 1,
         slot: 1,
-        name: { ru: 'Быстрые ноги' },
-        effect: 'Ускоряет рывок вперёд для надёжного попадания в короткое окно контратаки.',
+        name: { ru: 'Монашеская стойкость' },
+        effect: 'Даёт защиту от ошеломления — контратака не сбивается мелкими ударами босса.',
       },
       {
         tier: 2,
         slot: 1,
-        name: { ru: 'Закалка' },
-        effect: 'Даёт защиту от ошеломления — контратака не сбивается мелкими ударами босса.',
+        name: { ru: 'Мантра помощи' },
+        effect: 'Накладывает партийную синергию +6% силы атаки группы, страхуя окно «Мерцающего шага».',
+      },
+      {
+        tier: 3,
+        slot: 1,
+        name: { ru: 'Нокаутирующий рывок' },
+        effect: 'Ускоряет выпад вперёд и расширяет дальность попадания в короткое окно контратаки.',
       },
     ],
     rune: opts.rune,
@@ -1138,7 +1283,7 @@ function skillRuleTheWorld(): SkillEntry {
     superArmor: 'push',
     tags: ['burst', 'stagger', 'destruction', 'push-immune', 'hit-master'],
     roleSummary:
-      'Архиумение «Пути Отрешения» (база 80 сек, 72 сек со «Стремительным восстановлением» 5/5; заливает +3 492 шэнь). «Небесный шаг» режет КД на 4,0 сек за каждый удар отступника.',
+      'Архиумение «Пути Отрешения» (база 80 сек, 73,6 сек со «Стремительным восстановлением» 4/5 и −8% времени применения от «Божественного вдохновения» 2/5; заливает +3 492 шэнь). «Небесный шаг» режет КД на 4,0 сек за каждый удар отступника.',
     damageSharePct: 10,
     codexUrl: 'https://lostarkcodex.com/ru/skill/24320/',
   };
@@ -1698,13 +1843,15 @@ export const BUILDS: Record<`${SpecId}-${CoreId}`, BuildConfig> = {
     engravings: SA_ENGRAVINGS,
     skills: [
       skillCelestialPalm({
+        tier1Variant: 'damage',
         gems: ['damage', 'cooldown'],
-        rune: RUNES.galewindLeg('Получает +22% от «Мудры гибели» (10 оч.) — приоритетный ударный навык 111.'),
+        rune: RUNES.quickRechargeEpic('Получает +22% от «Мудры гибели» (10 оч.) и +60% от Т1 «Мощный удар» — приоритетный ударный навык 111.'),
         damageSharePct: 16,
         coreDeltaNote: 'Усилена на +22,0% Звездой «Мудра гибели» (10 оч.) — качается до 14 ур.',
       }),
       skillSkysplittingFist({
         level: 14,
+        tier1Variant: 'shield',
         shenGain: 2268,
         gems: ['damage', 'cooldown'],
         rune: RUNES.galewindLeg('Ускоряет главный генератор энергии шэнь (+2 268 ед.).'),
@@ -1716,7 +1863,7 @@ export const BUILDS: Record<`${SpecId}-${CoreId}`, BuildConfig> = {
         level: 14,
         shenGain: 2126,
         gems: ['damage', 'cooldown'],
-        rune: RUNES.galewindEpic('Стабильный урон под 20-секундный бафф +10% обычных умений от «Величия пустоты».'),
+        rune: RUNES.galewindLeg('Стабильный урон под 20-секундный бафф +10% обычных умений от «Величия пустоты».'),
         damageSharePct: 13,
         roleSummary: 'Сильный удар и крупный генератор шэнь (+2 126 ед., база 36 сек).',
       }),
@@ -1727,12 +1874,12 @@ export const BUILDS: Record<`${SpecId}-${CoreId}`, BuildConfig> = {
       }),
       skillIllusionStrike({
         gems: ['cooldown'],
-        rune: RUNES.bleedLeg('Поддерживает кровотечение и заливает +1 588 энергии шэнь.'),
+        rune: RUNES.poisonLeg('Поддерживает урон ядом «Эйтур» и заливает +1 588 энергии шэнь.'),
         damageSharePct: 5,
       }),
       skillShadowbreaker({
         gems: ['cooldown'],
-        rune: RUNES.rageLeg('Даёт +16% скорости атаки и бега от «Раша» и +1 191 шэнь.'),
+        rune: RUNES.swiftOverwhelm('Ускоряет ближний выпад, усиливает изнурение и даёт +1 191 шэнь.'),
         damageSharePct: 4,
       }),
       skillFlashStep({
@@ -1744,9 +1891,9 @@ export const BUILDS: Record<`${SpecId}-${CoreId}`, BuildConfig> = {
       skillBoltingCrash({
         shenGain: 851,
         gems: [],
-        rune: RUNES.swiftOverwhelm('Надёжная двойная контратака, изнурение и +851 энергии шэнь.'),
+        rune: RUNES.quickRechargeEpic('Надёжная контратака 10 ур. с «Мантрой помощи», дополнительным шансом «Рейде» и +851 шэнь.'),
         roleSummary:
-          'Двойная контратака (база 12 сек, без КД-камня) с защитой от ошеломления.',
+          'Контратака 10 ур. (база 12 сек, без КД-камня) со стойкостью к ошеломлению и дублирующей синергией +6%.',
       }),
       skillRuleTheWorld(),
       skillDecimationRay(),
@@ -1761,9 +1908,9 @@ export const BUILDS: Record<`${SpecId}-${CoreId}`, BuildConfig> = {
       gem('celestial-palm', 'Длань судьбы', 'cooldown', 'core', 9, 'Чаще отдаёт усиленную «Длань судьбы»'),
       gem('skysplitting-fist', 'Взмах богомола', 'cooldown', 'core', 9, 'Быстрый набор энергии шэнь (+2 268)'),
       gem('yin-yang-palm', 'Печать Двух Начал', 'cooldown', 'high', 8, 'Синхронизирует цикл обычных умений'),
-      gem('merciless-pummel', 'Пламенный танец', 'cooldown', 'high', 8, 'Ровный откат с учётом +5 сек от трипода'),
+      gem('merciless-pummel', 'Пламенный танец', 'cooldown', 'high', 8, 'Ровный откат с учётом триподов «Удар с разворота» и «Силовые вихри»'),
       gem('illusion-strike', 'Запретное святилище', 'cooldown', 'medium', 8, 'Быстрый добор шэнь (+1 588)'),
-      gem('shadowbreaker', 'Грозовые раскаты', 'cooldown', 'medium', 8, 'Поддержание темпа и «Раша»'),
+      gem('shadowbreaker', 'Грозовые раскаты', 'cooldown', 'medium', 8, 'Поддержание темпа и изнурения'),
     ],
     arkPassive: ARK_PASSIVE_TREES['eo-111'],
     arkGrid: ARK_GRID_BUILDS['eo-111'],
@@ -1797,73 +1944,65 @@ export const BUILDS: Record<`${SpecId}-${CoreId}`, BuildConfig> = {
       utilityRating: 9,
       recommendedFor: 'Игрокам, ценящим комфорт, анти-контроль и стабильный высокий урон без жёсткой 6-секундной привязки',
     },
-    stats: {
-      crit: 650,
-      specialization: 70,
-      swiftness: 1830,
-      necklace: T4_NECKLACE_POLISH,
-      earrings: T4_EARRINGS_POLISH,
-      rings: T4_RINGS_POLISH,
-      braceletTips: [
-        'Характеристики: Сноровка и Смертоносность (держите 30 Сноровки и 10 Смертоносности в Ст. 1 Экспансии)',
-        'Линии урона: КУ и КШ для максимального усиления «Венца отступника»',
-        'При замене «Карающей длани» на «Голема» (+17%) анимации обычных умений ощущаются заметно плавнее',
-      ],
-      summary:
-        'Экспансия Ст. 1: 30 Сноровки и 10 Смертоносности, Браслет Т4 и Питомец (+10% Сноровки). В Становлении Ст. 4 — «Три ступени Отрешения» 2/5. На бижутерии Т4 только линии полировки.',
-    },
+    stats: SA_222_STATS_WAR_FLAME,
     engravings: SA_ENGRAVINGS,
     skills: [
       skillSkysplittingFist({
         level: 14,
+        tier1Variant: 'power',
         shenGain: 2268,
         gems: ['damage', 'cooldown'],
         rune: RUNES.galewindLeg('Мощный старт набора шэнь (+2 268 ед.) и срез −5% оставшегося КД прочим умениям.'),
-        damageSharePct: 11,
+        damageSharePct: 12,
         roleSummary:
-          'Главный обычный генератор шэнь (база 36 сек, +2 268 ед.): быстро наполняет шкалу и режет КД остальных умений на 5%.',
+          'Главный обычный генератор шэнь (база 36 сек, +2 268 ед., 1-1-2 с «Разрушительной мощью»): быстро наполняет шкалу и режет КД остальных умений на 5%.',
         coreDeltaNote: 'Каждое применение сокращает оставшийся КД других обычных умений на 5% («Сокровище отрёкшихся» 17 оч.).',
       }),
       skillYinYangPalm({
         level: 14,
         shenGain: 2126,
         gems: ['damage', 'cooldown'],
-        rune: RUNES.galewindEpic('Второй по силе генератор шэнь (+2 126 ед.) и срез −5% КД.'),
-        damageSharePct: 10,
+        rune: RUNES.galewindLeg('Второй по силе генератор шэнь (+2 126 ед.) и срез −5% КД.'),
+        damageSharePct: 11,
         roleSummary: 'Второй участник стартовой тройки (база 36 сек, +2 126 шэнь) с высоким уроном.',
       }),
       skillMercilessPummel({
         gems: ['damage', 'cooldown'],
-        rune: RUNES.galewindLeg('Третий сильный навык тройки (+1 384 шэнь) для быстрого набора 30 000 шэнь.'),
-        damageSharePct: 9,
+        rune: RUNES.galewindEpic('Третий сильный навык тройки (+1 384 шэнь) для быстрого набора 30 000 шэнь.'),
+        damageSharePct: 10,
         coreDeltaNote: 'Сокращает КД прочих обычных умений на 5% и закрывает тройку набора шэнь.',
       }),
       skillCelestialPalm({
-        gems: ['damage', 'cooldown'],
-        rune: RUNES.quickRechargeEpic('Дополнительный срез КД и быстрый добор до 30 000 шэнь (+1 262 ед.).'),
-        damageSharePct: 7,
+        tier1Variant: 'cd',
+        gems: ['cooldown'],
+        rune: RUNES.quickRechargeEpic('Дополнительный шанс «Рейде» и быстрый добор до 30 000 шэнь (+1 262 ед.) за счёт −7 сек КД от «Контроля дыхания».'),
+        damageSharePct: 5,
+        coreDeltaNote: 'В схеме 4 урон / 7 КД идёт только с самоцветом Огня и Т1 «Контроль дыхания» (−7 сек КД) ради частых срезов −5% КД.',
       }),
       skillIllusionStrike({
         gems: ['cooldown'],
-        rune: RUNES.bleedLeg('Стабильное кровотечение, +1 588 шэнь и срез −5% КД.'),
-        damageSharePct: 4,
+        rune: RUNES.poisonLeg('Стабильно поддерживает периодический урон ядом «Эйтур», заливает +1 588 шэнь и режет КД остальных умений на 5%.'),
+        damageSharePct: 5,
       }),
       skillShadowbreaker({
+        level: 10,
         gems: ['cooldown'],
-        rune: RUNES.rageLeg('Даёт +16% скорости атаки и бега от «Раша» и +1 191 шэнь.'),
-        damageSharePct: 3,
+        rune: RUNES.galewindEpic('Ускоряет ближний выпад со стойкостью к ошеломлению (+1 191 шэнь и срез −5% КД); альтернатива — «Ульд».'),
+        damageSharePct: 4,
       }),
       skillFlashStep({
         shenGain: 1063,
+        gems: ['cooldown'],
         roleSummary:
-          'Партийная синергия +6% перед серией отступника (база 12 сек, без КД-камня), 3 шанса «Рейде» и −5% КД обычным умениям.',
+          'Партийная синергия +6% перед серией отступника (база 12 сек, 7-й самоцвет Огня): каждый из 3 рывков даёт +354 шэнь, шанс «Рейде» и −5% КД обычным умениям.',
+        coreDeltaNote: '7-й самоцвет Огня заметно ускоряет набор 30 000 шэнь, так как каждый из трёх рывков включает срез −5% КД.',
       }),
       skillBoltingCrash({
         shenGain: 851,
         gems: [],
-        rune: RUNES.swiftOverwhelm('Надёжная двойная контратака, изнурение, +851 шэнь и срез −5% КД.'),
+        rune: RUNES.quickRechargeEpic('Контратака 10 ур. (1-1-1) с дублирующей синергией +6%, дополнительным шансом «Рейде», +851 шэнь и срезом −5% КД.'),
         roleSummary:
-          'Контратака (база 12 сек) с защитой от ошеломления и быстрым добором шэнь.',
+          'Контратака 10 ур. (база 12 сек) со стойкостью к ошеломлению, «Мантрой помощи» (+6% силы атаки) и быстрым добором шэнь.',
       }),
       skillRuleTheWorld(),
       skillDecimationRay(),
@@ -1871,26 +2010,21 @@ export const BUILDS: Record<`${SpecId}-${CoreId}`, BuildConfig> = {
     ],
     gems: [
       gem('supreme-godfist', 'Путь Отрешения (Шаг, Касание, Венец)', 'damage', 'core', 10, 'Главный приоритет №1 (10 ур.): почти половина всего урона сборки 222'),
-      gem('skysplitting-fist', 'Взмах богомола', 'damage', 'high', 9, 'Главный Рок среди обычных умений'),
-      gem('yin-yang-palm', 'Печать Двух Начал', 'damage', 'high', 9, 'Второй Рок в тройке набора шэнь'),
-      gem('merciless-pummel', 'Пламенный танец', 'damage', 'high', 8, 'Третий Рок среди обычных умений'),
-      gem('celestial-palm', 'Длань судьбы', 'damage', 'medium', 8, '5-й Рок на быстрый удар по области'),
-      gem('skysplitting-fist', 'Взмах богомола', 'cooldown', 'core', 9, 'Ускоряет набор 30 000 шэнь и срез −5% КД'),
+      gem('yin-yang-palm', 'Печать Двух Начал', 'damage', 'high', 9, 'Главный Рок среди обычных умений в тройке набора шэнь'),
+      gem('skysplitting-fist', 'Взмах богомола', 'damage', 'high', 9, 'Второй Рок среди обычных умений (1-1-2 с «Разрушительной мощью»)'),
+      gem('merciless-pummel', 'Пламенный танец', 'damage', 'high', 8, '4-й Рок на третье ключевое обычное умение'),
       gem('yin-yang-palm', 'Печать Двух Начал', 'cooldown', 'core', 9, 'Держит тройку готовой сразу после серии отступника (−9 сек от 3 ударов)'),
-      gem('merciless-pummel', 'Пламенный танец', 'cooldown', 'core', 9, 'Выравнивает 14-секундный оборот'),
-      gem('celestial-palm', 'Длань судьбы', 'cooldown', 'high', 8, 'Ускоряет добор 30 000 шэнь'),
-      gem('illusion-strike', 'Запретное святилище', 'cooldown', 'medium', 8, 'Частые срабатывания −5% КД и «Джар»'),
-      gem('shadowbreaker', 'Грозовые раскаты', 'cooldown', 'medium', 8, 'Регулярное срабатывание руны «Раш»'),
+      gem('skysplitting-fist', 'Взмах богомола', 'cooldown', 'core', 9, 'Ускоряет набор 30 000 шэнь и срез −5% КД'),
+      gem('merciless-pummel', 'Пламенный танец', 'cooldown', 'core', 9, 'Выравнивает оборот с учётом «Удара с разворота» и «Силовых вихрей»'),
+      gem('celestial-palm', 'Длань судьбы', 'cooldown', 'high', 8, 'В паре с «Контролем дыхания» (−7 сек) ускоряет добор 30 000 шэнь'),
+      gem('illusion-strike', 'Запретное святилище', 'cooldown', 'medium', 8, 'Частые срабатывания −5% КД и поддержка яда от «Эйтур»'),
+      gem('shadowbreaker', 'Грозовые раскаты', 'cooldown', 'medium', 8, 'Регулярный короткий откат (+1 191 шэнь) и срез −5% КД'),
+      gem('flash-step', 'Мерцающий шаг', 'cooldown', 'high', 8, '7-й Огонь: три рывка чаще запускают −5% КД остальных умений, +1 063 шэнь и 3 шанса «Рейде»'),
     ],
     arkPassive: ARK_PASSIVE_TREES['eo-222'],
     arkGrid: ARK_GRID_BUILDS['eo-222'],
     rotations: ROTATIONS_BY_BUILD['eo-222'],
-    keyBreakpoints: [
-      'Никогда не вставляйте обычные умения между «Шагом», «Касанием» и «Венцом отступника» — «Сокровище отрёкшихся» режет их урон на 80% до сдачи «Венца»',
-      'Всегда копите полные 30 000 шэнь (3 сегмента), чтобы «Воля на кончиках пальцев» (17 оч.) дала +12,5% урона всей серии',
-      'Сдавайте «Шаг — Касание — Венец» единым залпом за 1,5 сек под защитой от контроля («Корона для монаха») и «Сакральным щитом» (−50% урона)',
-      'В Ст. 1 Экспансии держите 30 Сноровки и 10 Смертоносности, а в Становлении Ст. 4 берите «Три ступени Отрешения» 2/5',
-    ],
+    keyBreakpoints: SA_222_BREAKPOINTS_WAR_FLAME,
     buildCodes: [BUILD_CODE_SA_222_WAR_FLAME, BUILD_CODE_SA_222_BOUNDLESS_POWER],
     buildChoiceGuideLabel: SA_T5_CHOICE_GUIDE_LABEL,
     buildChoiceGuideUrl: SA_T5_CHOICE_GUIDE_URL,
@@ -1918,20 +2052,7 @@ export const BUILDS: Record<`${SpecId}-${CoreId}`, BuildConfig> = {
       utilityRating: 9,
       recommendedFor: 'Опытным игрокам с 1 800+ Сноровки, 17 оч. Солнца и Луны и высокими самоцветами ради максимального урона ветки',
     },
-    stats: {
-      crit: 650,
-      specialization: 70,
-      swiftness: 1850,
-      necklace: T4_NECKLACE_POLISH,
-      earrings: T4_EARRINGS_POLISH,
-      rings: T4_RINGS_POLISH,
-      braceletTips: [
-        'Характеристики: максимум Сноровки (от 1 800–1 850+) и Смертоносность',
-        'Линии урона: КШ и КУ для усиления «Печати Двух Начал» (+30% КУ от Звезды «Спираль тьмы и света»)',
-      ],
-      summary:
-        'Экспансия Ст. 1: строго 30 Сноровки и 10 Смертоносности, в Ст. 2 — «Изнурительные тренировки» 2/2 (−8% КД), Браслет Т4 и Питомец (+10% Сноровки). На бижутерии Т4 только линии полировки.',
-    },
+    stats: SA_333_STATS_WAR_FLAME,
     engravings: SA_ENGRAVINGS,
     skills: [
       skillYinYangPalm({
@@ -1947,11 +2068,12 @@ export const BUILDS: Record<`${SpecId}-${CoreId}`, BuildConfig> = {
       }),
       skillSkysplittingFist({
         level: 14,
+        tier1Variant: 'shield',
         shenGain: 2268,
         gems: ['damage', 'cooldown'],
-        rune: RUNES.galewindLeg('Максимальный набор шэнь (+2 268 ед.) и продвижение счётчика 5 умений.'),
+        rune: RUNES.galewindLeg('Максимальный набор шэнь (+2 268 ед.) и продвижение счётчика 5 умений с щитом «Мантры защиты».'),
         damageSharePct: 10,
-        roleSummary: 'Второй обычный навык по урону (база 36 сек) и главный генератор шэнь (+2 268 ед.).',
+        roleSummary: 'Второй обычный навык по урону (база 36 сек, 3-1-2 с «Мантрой защиты») и главный генератор шэнь (+2 268 ед.).',
       }),
       skillMercilessPummel({
         gems: ['damage', 'cooldown'],
@@ -1959,18 +2081,22 @@ export const BUILDS: Record<`${SpecId}-${CoreId}`, BuildConfig> = {
         damageSharePct: 9,
       }),
       skillCelestialPalm({
+        tier1Variant: 'damage',
         gems: ['damage', 'cooldown'],
-        rune: RUNES.quickRechargeEpic('Высокий урон по области, +1 262 шэнь и дополнительный шанс «Рейде».'),
+        rune: RUNES.quickRechargeEpic('Высокий урон по области (+60% от Т1 «Мощный удар»), +1 262 шэнь и дополнительный шанс «Рейде».'),
         damageSharePct: 8,
+        coreDeltaNote: 'В 333 берут 1-2-1 с Т1 «Мощный удар» (+60% урона) и парный набор самоцветов Рок + Огонь.',
       }),
       skillIllusionStrike({
-        gems: ['cooldown'],
-        rune: RUNES.bleedLeg('Быстрая анимация для счётчика 5 умений, кровотечения и зарядки шэнь в воздух (+1 588).'),
-        damageSharePct: 5,
+        gems: ['damage', 'cooldown'],
+        rune: RUNES.quickRechargeEpic('Быстрая анимация 14 ур. для счётчика 5 умений, доп. срез КД от «Рейде» и зарядка шэнь в воздух (+1 588).'),
+        damageSharePct: 7,
+        coreDeltaNote: 'Получает 6-й Самоцвет неумолимого рока в схеме 6 урон / 5 КД.',
       }),
       skillShadowbreaker({
-        gems: ['cooldown'],
-        rune: RUNES.rageLeg('Короткий КД (16 сек, +1 191 шэнь) для добора сегментов шэнь и срабатывания «Раша».'),
+        level: 11,
+        gems: [],
+        rune: RUNES.swiftOverwhelm('Короткий КД (16 сек, без КД-камня, +1 191 шэнь) с «Ульд» на скорость и изнурение для счётчика 5 умений; альтернатива — «Агель».'),
         damageSharePct: 4,
       }),
       skillFlashStep({
@@ -1981,8 +2107,8 @@ export const BUILDS: Record<`${SpecId}-${CoreId}`, BuildConfig> = {
       skillBoltingCrash({
         shenGain: 851,
         gems: [],
-        rune: RUNES.swiftOverwhelm('Надёжная двойная контратака, изнурение и +851 шэнь (часть игроков выбирает «Дыхание смерти»).'),
-        roleSummary: 'Двойная контратака (база 12 сек) с защитой от ошеломления и быстрый шаг счётчика 5 умений.',
+        rune: RUNES.quickRechargeEpic('Контратака 10 ур. (1-1-1) с «Мантрой помощи», шансом «Рейде» и +851 шэнь (альтернатива — «Дыхание смерти»).'),
+        roleSummary: 'Контратака 10 ур. (база 12 сек) со стойкостью к ошеломлению, дублирующей синергией +6% и шагом счётчика 5 умений.',
       }),
       skillRuleTheWorld(),
       skillDecimationRay(),
@@ -1993,23 +2119,18 @@ export const BUILDS: Record<`${SpecId}-${CoreId}`, BuildConfig> = {
       gem('supreme-godfist', 'Путь Отрешения (Шаг, Касание, Венец)', 'damage', 'core', 10, 'Приоритет №1 (10 ур.): усилен 12-секундной «Новой гармонией» (+17%)'),
       gem('skysplitting-fist', 'Взмах богомола', 'damage', 'high', 9, 'Сильный вклад в урон на фазе набора шэнь'),
       gem('merciless-pummel', 'Пламенный танец', 'damage', 'high', 9, 'Стабильный урон при доборе 20 000 и 30 000 шэнь'),
-      gem('celestial-palm', 'Длань судьбы', 'damage', 'high', 9, '5-й Рок (топ-игроки нередко ставят и 6-й Рок на «Запретное святилище»)'),
-      gem('yin-yang-palm', 'Печать Двух Начал', 'cooldown', 'core', 10, 'Приоритет №1 (10 ур.): вместе с «Изнурительными тренировками» 2/2 держит 6,75-сек цикл'),
+      gem('celestial-palm', 'Длань судьбы', 'damage', 'high', 9, '5-й Рок под Т1 «Мощный удар» (+60% урона)'),
+      gem('illusion-strike', 'Запретное святилище', 'damage', 'medium', 8, '6-й Рок в схеме 6 урон / 5 КД на «Запретное святилище» 14 ур.'),
+      gem('yin-yang-palm', 'Печать Двух Начал', 'cooldown', 'core', 10, 'Приоритет №1 (10 ур.): держит безотказный 6,75-сек цикл Печати'),
       gem('skysplitting-fist', 'Взмах богомола', 'cooldown', 'core', 9, 'Быстрый набор 10 000 / 20 000 / 30 000 шэнь'),
       gem('merciless-pummel', 'Пламенный танец', 'cooldown', 'core', 9, 'Поддерживает темп 5 обычных умений'),
       gem('celestial-palm', 'Длань судьбы', 'cooldown', 'high', 9, 'Ускоряет набор 2-го и 3-го сегментов шэнь'),
-      gem('illusion-strike', 'Запретное святилище', 'cooldown', 'high', 8, 'Короткий цикл для подготовки в воздух и счётчика 5 умений'),
-      gem('shadowbreaker', 'Грозовые раскаты', 'cooldown', 'high', 8, 'Быстрый добор шэнь между Печатями'),
+      gem('illusion-strike', 'Запретное святилище', 'cooldown', 'high', 8, '5-й Огонь: короткий цикл для подготовки в воздух и счётчика 5 умений'),
     ],
     arkPassive: ARK_PASSIVE_TREES['eo-333'],
     arkGrid: ARK_GRID_BUILDS['eo-333'],
     rotations: ROTATIONS_BY_BUILD['eo-333'],
-    keyBreakpoints: [
-      'Сдавайте каждый удар отступника через 0,7 сек ПОСЛЕ «Печати Двух Начал» — так вы успеваете 3 Печати за один оборот 30 000 шэнь',
-      'Не переходите в 333 без 17 оч. «Точки равновесия» и «Баланса энергий», 1 800+ Сноровки и «Изнурительных тренировок» 2/2',
-      'На неуязвимости босса набивайте в воздух 30 000 шэнь и 5 обычных умений — на открытии босса связка «Шаг — Печать — Касание — Венец» откатывает вторую Печать за 3,5 сек',
-      'В отличие от 222, здесь нет защиты от контроля на ударах отступника — внимательнее следите за атаками босса',
-    ],
+    keyBreakpoints: SA_333_BREAKPOINTS_WAR_FLAME,
     buildCodes: [BUILD_CODE_SA_333_WAR_FLAME, BUILD_CODE_SA_333_BOUNDLESS_POWER],
     buildChoiceGuideLabel: SA_T5_CHOICE_GUIDE_LABEL,
     buildChoiceGuideUrl: SA_T5_CHOICE_GUIDE_URL,

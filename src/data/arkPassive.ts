@@ -3,8 +3,41 @@ import type {
   ArkPassiveNode,
   ArkPassiveTreeData,
   CoreId,
+  EvolutionT5Id,
   SpecId,
 } from '@/types/soulfist';
+
+export const EVO_T5_WAR_FLAME_NODE: ArkPassiveNode = {
+  id: 'evo-war-flame',
+  category: 'evolution',
+  tier: 5,
+  name: { ru: 'Пламя войны' },
+  iconKey: 'evo-war-flame',
+  points: 2,
+  maxPoints: 2,
+  pointCostPerRank: 15,
+  spentPoints: 30,
+  effect:
+    'Экспансивный урон повышается на 12,0%, а эффективность стигмы – на 8,0%. В начале боя на вашего персонажа накладывается максимальный уровень эффекта «Пламя войны II». Три уровня эффекта теряются, если персонажа собьют с ног. Каждые две секунды один уровень эффекта восстанавливается. «Пламя войны II»: каждый уровень эффекта повышает экспансивный урон на 1,5%, а эффективность стигмы – на 2,0% (суммируется до 6 раз).',
+  highlight: true,
+};
+
+export const EVO_T5_BOUNDLESS_POWER_NODE: ArkPassiveNode = {
+  id: 'evo-boundless-power',
+  category: 'evolution',
+  tier: 5,
+  name: { ru: 'Безграничная мощь' },
+  iconKey: 'evo-boundless-power',
+  points: 2,
+  maxPoints: 2,
+  pointCostPerRank: 15,
+  spentPoints: 30,
+  effect:
+    'Экспансивный урон повышается на 15,0%. Вероятность критического удара ограничивается до 80,0%, и экспансивный урон дополнительно повышается на 150,0% от превышения этого значения (вплоть до +75,0%).',
+  highlight: true,
+};
+
+type EvolutionTier4NodeId = 'master-strike' | 'exultation' | 'crushing';
 
 interface EvolutionConfig {
   spec: SpecId;
@@ -14,7 +47,8 @@ interface EvolutionConfig {
   keenSensePts: number;
   limitBreakPts: number;
   optimizedTrainingPts: number;
-  tier4Main: 'master-strike' | 'exultation';
+  tier4Nodes: readonly [EvolutionTier4NodeId, EvolutionTier4NodeId];
+  tier5?: EvolutionT5Id;
   summary: string;
 }
 
@@ -38,6 +72,10 @@ function makeEvolution(cfg: EvolutionConfig): ArkPassiveBranch {
   }
 
   if (cfg.swiftPts > 0 && cfg.spec === 'eo') {
+    const swiftNote =
+      cfg.swiftPts >= 25
+        ? 'Вместе с поддержкой (+9%) и пиром (+5%) закрывает 140% скорости бега под «Неутомимый натиск».'
+        : 'Ускоряет откат умений и набор шэнь; для 140% скорости бега под «Неутомимый натиск» помогает линия скорости на браслете.';
     nodes.push({
       id: 'evo-swiftness',
       category: 'evolution',
@@ -48,13 +86,17 @@ function makeEvolution(cfg: EvolutionConfig): ArkPassiveBranch {
       maxPoints: 30,
       pointCostPerRank: 1,
       spentPoints: cfg.swiftPts,
-      effect: `+${cfg.swiftPts * 50} ед. Сноровки (−${(cfg.swiftPts * 50 * 0.021473).toFixed(1)}% КД, +${(cfg.swiftPts * 50 * 0.01717).toFixed(1)}% скорости атаки и передвижения). Закрывает 140% скорости бега под «Неутомимый натиск».`,
+      effect: `+${cfg.swiftPts * 50} ед. Сноровки (−${(cfg.swiftPts * 50 * 0.021473).toFixed(1)}% КД, +${(cfg.swiftPts * 50 * 0.01717).toFixed(1)}% скорости атаки и передвижения). ${swiftNote}`,
       highlight: true,
       cdrBonusPct: Number((cfg.swiftPts * 50 * 0.021473).toFixed(2)),
     });
   }
 
   if (cfg.critPts > 0) {
+    const critNote =
+      cfg.spec === 'eo' && cfg.tier5 === 'boundless-power'
+        ? ' Разгоняет собственный КШ под конвертацию превышения в «Безграничной мощи».'
+        : '';
     nodes.push({
       id: 'evo-crit',
       category: 'evolution',
@@ -65,7 +107,8 @@ function makeEvolution(cfg: EvolutionConfig): ArkPassiveBranch {
       maxPoints: 30,
       pointCostPerRank: 1,
       spentPoints: cfg.critPts,
-      effect: `+${cfg.critPts * 50} ед. Смертоносности (+${(cfg.critPts * 50 * 0.03578).toFixed(1)}% базового КШ).`,
+      effect: `+${cfg.critPts * 50} ед. Смертоносности (+${(cfg.critPts * 50 * 0.03578).toFixed(1)}% базового КШ).${critNote}`,
+      highlight: cfg.spec === 'eo' && cfg.critPts >= 15,
       critBonusPct: Number((cfg.critPts * 50 * 0.03578).toFixed(2)),
     });
   }
@@ -151,67 +194,60 @@ function makeEvolution(cfg: EvolutionConfig): ArkPassiveBranch {
     critBonusPct: 24,
   });
 
-  if (cfg.tier4Main === 'master-strike') {
-    nodes.push({
-      id: 'evo-master-strike',
-      category: 'evolution',
-      tier: 4,
-      name: { ru: 'Мастерский удар' },
-      iconKey: 'evo-master-strike',
-      points: 1,
-      maxPoints: 1,
-      pointCostPerRank: 10,
-      spentPoints: 10,
-      effect:
-        'Получаемый урон снижается на 4,0%. При применении умений (кроме маневра и «Подъема!») на 10 сек накладывается до 5 уровней эффекта: суммарно +7,0% КШ и +8,5% доп. урона. Альтернатива при высоком КШ — «Ликование».',
-      highlight: true,
-      critBonusPct: 7,
-    });
-  } else {
-    nodes.push({
-      id: 'evo-exultation',
-      category: 'evolution',
-      tier: 4,
-      name: { ru: 'Ликование' },
-      iconKey: 'evo-exultation',
-      points: 1,
-      maxPoints: 1,
-      pointCostPerRank: 10,
-      spentPoints: 10,
-      effect:
-        'При нанесении критического удара урон дополнительно повышается на 12,0%, а получаемый урон снижается на 4,0%. Отлично раскрывается при высоком КШ в «Пути Отрешения».',
-      highlight: true,
-    });
+  for (const tier4Id of cfg.tier4Nodes) {
+    if (tier4Id === 'master-strike') {
+      nodes.push({
+        id: 'evo-master-strike',
+        category: 'evolution',
+        tier: 4,
+        name: { ru: 'Мастерский удар' },
+        iconKey: 'evo-master-strike',
+        points: 1,
+        maxPoints: 1,
+        pointCostPerRank: 10,
+        spentPoints: 10,
+        effect:
+          cfg.tier5 === 'boundless-power'
+            ? 'Получаемый урон снижается на 4,0%. При применении умений на 10 сек накладывается до 5 уровней эффекта: суммарно +7,0% КШ и +8,5% доп. урона — напрямую добирает КШ для бонуса «Безграничной мощи».'
+            : 'Получаемый урон снижается на 4,0%. При применении умений (кроме маневра и «Подъема!») на 10 сек накладывается до 5 уровней эффекта: суммарно +7,0% КШ и +8,5% доп. урона. Альтернатива при высоком КШ — «Ликование».',
+        highlight: true,
+        critBonusPct: 7,
+      });
+    } else if (tier4Id === 'exultation') {
+      nodes.push({
+        id: 'evo-exultation',
+        category: 'evolution',
+        tier: 4,
+        name: { ru: 'Ликование' },
+        iconKey: 'evo-exultation',
+        points: 1,
+        maxPoints: 1,
+        pointCostPerRank: 10,
+        spentPoints: 10,
+        effect:
+          'При нанесении критического удара урон дополнительно повышается на 12,0%, а получаемый урон снижается на 4,0%. Отлично раскрывается при высоком КШ в «Пути Отрешения».',
+        highlight: true,
+      });
+    } else {
+      nodes.push({
+        id: 'evo-crushing',
+        category: 'evolution',
+        tier: 4,
+        name: { ru: 'Сокрушение' },
+        iconKey: 'evo-crushing',
+        points: 1,
+        maxPoints: 1,
+        pointCostPerRank: 10,
+        spentPoints: 10,
+        effect: 'Экспансивный урон повышается на 20,0%, а получаемый урон снижается на 4,0%.',
+        highlight: true,
+      });
+    }
   }
 
-  nodes.push({
-    id: 'evo-crushing',
-    category: 'evolution',
-    tier: 4,
-    name: { ru: 'Сокрушение' },
-    iconKey: 'evo-crushing',
-    points: 1,
-    maxPoints: 1,
-    pointCostPerRank: 10,
-    spentPoints: 10,
-    effect: 'Экспансивный урон повышается на 20,0%, а получаемый урон снижается на 4,0%.',
-    highlight: true,
-  });
-
-  nodes.push({
-    id: 'evo-war-flame',
-    category: 'evolution',
-    tier: 5,
-    name: { ru: 'Пламя войны' },
-    iconKey: 'evo-war-flame',
-    points: 2,
-    maxPoints: 2,
-    pointCostPerRank: 15,
-    spentPoints: 30,
-    effect:
-      'Экспансивный урон +12,0% и эффективность стигмы +8,0%. В начале боя даёт 6 уровней «Пламя войны II» (−3 при сбитии с ног, +1 каждые 2 сек): итого до +21,0% экспансивного урона и +20,0% стигмы.',
-    highlight: true,
-  });
+  nodes.push(
+    cfg.tier5 === 'boundless-power' ? EVO_T5_BOUNDLESS_POWER_NODE : EVO_T5_WAR_FLAME_NODE,
+  );
 
   return {
     totalPoints: 140,
@@ -548,13 +584,26 @@ function makeSaLeap(summary: string, showOfMightAltNote: boolean): ArkPassiveBra
         tier: 1,
         name: { ru: 'Стремительное восстановление' },
         iconKey: 'leap-rapid-recovery',
-        points: 5,
+        points: 4,
         maxPoints: 5,
         pointCostPerRank: 4,
-        spentPoints: 20,
+        spentPoints: 16,
         effect:
-          'Время восстановления «Властной поступи» сокращается на 10,0% (с 80 до 72 сек до Сноровки). Альтернатива: 4/5 и «Божественное вдохновение» 2/5 (−8% времени применения).',
-        cdrBonusPct: 10,
+          'Время восстановления «Властной поступи» сокращается на 8,0% (−2,0% за уровень). Вариант без ускорения анимации: 5/5 вместо «Божественного вдохновения».',
+        cdrBonusPct: 8,
+      },
+      {
+        id: 'leap-divine-inspiration',
+        category: 'leap',
+        tier: 1,
+        name: { ru: 'Божественное вдохновение' },
+        iconKey: 'leap-divine-inspiration',
+        points: 2,
+        maxPoints: 5,
+        pointCostPerRank: 2,
+        spentPoints: 4,
+        effect:
+          'Время применения «Властной поступи» сокращается на 8,0% (−4,0% за уровень), а её изнуряющий урон повышается на 20,0% (+10,0% за уровень).',
       },
       {
         id: 'leap-sky-walk',
@@ -575,6 +624,64 @@ function makeSaLeap(summary: string, showOfMightAltNote: boolean): ArkPassiveBra
   };
 }
 
+export const SA_222_EVOLUTION_BRANCHES: Record<EvolutionT5Id, ArkPassiveBranch> = {
+  'war-flame': makeEvolution({
+    spec: 'eo',
+    specPts: 0,
+    critPts: 10,
+    swiftPts: 30,
+    keenSensePts: 2,
+    limitBreakPts: 0,
+    optimizedTrainingPts: 1,
+    tier4Nodes: ['exultation', 'crushing'],
+    tier5: 'war-flame',
+    summary:
+      '140 / 140 оч. (Ст.1–Ст.5): 30 Сноровки и 10 Смертоносности, «Отточенные рефлексы» 2/2 + «Изнурительные тренировки» 1/2, «Ликование» 1/1 + «Сокрушение» 1/1 и «Пламя войны» 2/2.',
+  }),
+  'boundless-power': makeEvolution({
+    spec: 'eo',
+    specPts: 0,
+    critPts: 20,
+    swiftPts: 20,
+    keenSensePts: 2,
+    limitBreakPts: 0,
+    optimizedTrainingPts: 1,
+    tier4Nodes: ['exultation', 'master-strike'],
+    tier5: 'boundless-power',
+    summary:
+      '140 / 140 оч. (Ст.1–Ст.5): полукрит 20 Сноровки и 20 Смертоносности, «Отточенные рефлексы» 2/2 + «Изнурительные тренировки» 1/2, «Ликование» 1/1 + «Мастерский удар» 1/1 и «Безграничная мощь» 2/2.',
+  }),
+};
+
+export const SA_333_EVOLUTION_BRANCHES: Record<EvolutionT5Id, ArkPassiveBranch> = {
+  'war-flame': makeEvolution({
+    spec: 'eo',
+    specPts: 0,
+    critPts: 10,
+    swiftPts: 30,
+    keenSensePts: 2,
+    limitBreakPts: 0,
+    optimizedTrainingPts: 1,
+    tier4Nodes: ['exultation', 'crushing'],
+    tier5: 'war-flame',
+    summary:
+      '140 / 140 оч. (Ст.1–Ст.5): 30 Сноровки и 10 Смертоносности, «Отточенные рефлексы» 2/2 + «Изнурительные тренировки» 1/2, «Ликование» 1/1 + «Сокрушение» 1/1 и «Пламя войны» 2/2.',
+  }),
+  'boundless-power': makeEvolution({
+    spec: 'eo',
+    specPts: 0,
+    critPts: 15,
+    swiftPts: 25,
+    keenSensePts: 1,
+    limitBreakPts: 0,
+    optimizedTrainingPts: 2,
+    tier4Nodes: ['master-strike', 'crushing'],
+    tier5: 'boundless-power',
+    summary:
+      '140 / 140 оч. (Ст.1–Ст.5): 25 Сноровки и 15 Смертоносности, «Отточенные рефлексы» 1/2 + «Изнурительные тренировки» 2/2, «Мастерский удар» 1/1 + «Сокрушение» 1/1 и «Безграничная мощь» 2/2.',
+  }),
+};
+
 export const ARK_PASSIVE_TREES: Record<`${SpecId}-${CoreId}`, ArkPassiveTreeData> = {
   'rs-111': {
     evolution: makeEvolution({
@@ -585,7 +692,7 @@ export const ARK_PASSIVE_TREES: Record<`${SpecId}-${CoreId}`, ArkPassiveTreeData
       keenSensePts: 2,
       limitBreakPts: 1,
       optimizedTrainingPts: 0,
-      tier4Main: 'master-strike',
+      tier4Nodes: ['master-strike', 'crushing'],
       summary:
         '140 / 140 оч. (Ст.1: 40, Ст.2: 30, Ст.3: 20, Ст.4: 20, Ст.5: 30): 30 Мастерства, 6 Смертоносности и 4 Сноровки (при 10-х камнях КД можно сместить к 9/1) с упором на надёжный крит «Абсолютной Силы».',
     }),
@@ -606,7 +713,7 @@ export const ARK_PASSIVE_TREES: Record<`${SpecId}-${CoreId}`, ArkPassiveTreeData
       keenSensePts: 1,
       limitBreakPts: 2,
       optimizedTrainingPts: 0,
-      tier4Main: 'master-strike',
+      tier4Nodes: ['master-strike', 'crushing'],
       summary:
         '140 / 140 оч. (Ст.1–Ст.5): 30 Мастерства, 8 Смертоносности и 2 Сноровки под 9-е самоцветы КД. «Исключительный дар» 2/3 и «Мастерский удар» усиливают всю тройку Умений Силы.',
     }),
@@ -627,7 +734,7 @@ export const ARK_PASSIVE_TREES: Record<`${SpecId}-${CoreId}`, ArkPassiveTreeData
       keenSensePts: 2,
       limitBreakPts: 0,
       optimizedTrainingPts: 1,
-      tier4Main: 'master-strike',
+      tier4Nodes: ['master-strike', 'crushing'],
       summary:
         '140 / 140 оч. (Ст.1–Ст.5): 30 Мастерства и 10 Сноровки плюс «Изнурительные тренировки» 1/2 ради сверхбыстрых откатов Хризантемы и вспышек; шанс крита закрывают «Взрывной натиск», «Отточенные рефлексы» и «Мастерский удар».',
     }),
@@ -648,7 +755,7 @@ export const ARK_PASSIVE_TREES: Record<`${SpecId}-${CoreId}`, ArkPassiveTreeData
       keenSensePts: 1,
       limitBreakPts: 2,
       optimizedTrainingPts: 0,
-      tier4Main: 'exultation',
+      tier4Nodes: ['exultation', 'crushing'],
       summary:
         '140 / 140 оч. (Ст.1–Ст.5): 30 Сноровки и 10 Смертоносности с «Ликованием» 1/1 и «Сокрушением» 1/1 для стабильного урона обычных умений и быстрого набора шэнь.',
     }),
@@ -657,51 +764,29 @@ export const ARK_PASSIVE_TREES: Record<`${SpecId}-${CoreId}`, ArkPassiveTreeData
       '100 / 101 оч. (остаток 1 очко): «Путь Отрешения» 1/1, «Круговорот шэнь» 3/3 (−3,0 сек КД обычных умений), «Сакральное равновесие» 3/3, «Абсолют свободной воли» 3/3 и «Внутренний источник» 2/5.',
     ),
     leap: makeSaLeap(
-      '70 / 70 оч.: «Несравненная сила» 5/5, «Стремительное восстановление» 5/5 и «Небесный шаг» 3/3 (−4,0 сек КД за каждый удар отступника).',
+      '70 / 70 оч.: «Несравненная сила» 5/5 (20), «Стремительное восстановление» 4/5 (16), «Божественное вдохновение» 2/5 (4) и «Небесный шаг» 3/3 (30).',
       true,
     ),
   },
   'eo-222': {
-    evolution: makeEvolution({
-      spec: 'eo',
-      specPts: 0,
-      critPts: 10,
-      swiftPts: 30,
-      keenSensePts: 1,
-      limitBreakPts: 2,
-      optimizedTrainingPts: 0,
-      tier4Main: 'exultation',
-      summary:
-        '140 / 140 оч. (Ст.1–Ст.5): 30 Сноровки и 10 Смертоносности (в Ст.2 также популярен вариант «Исключительный дар» 1/3 и «Изнурительные тренировки» 2/2) плюс «Ликование» 1/1 под критический удар «Венца отступника».',
-    }),
+    evolution: SA_222_EVOLUTION_BRANCHES['war-flame'],
     enlightenment: makeSaEnlightenment(
       'three-stages',
       '100 / 101 оч. (остаток 1 очко): полная ветка «Путь Отрешения» (96 оч.) и «Три ступени Отрешения» 2/5 (+4,0% урона умений отступника на 3 сегментах шэнь).',
     ),
     leap: makeSaLeap(
-      '70 / 70 оч.: «Несравненная сила» 5/5, «Стремительное восстановление» 5/5 и «Небесный шаг» 3/3 (−12 сек КД за полную серию из 3 ударов отступника).',
+      '70 / 70 оч.: «Несравненная сила» 5/5 (20), «Стремительное восстановление» 4/5 (16), «Божественное вдохновение» 2/5 (4) и «Небесный шаг» 3/3 (30).',
       true,
     ),
   },
   'eo-333': {
-    evolution: makeEvolution({
-      spec: 'eo',
-      specPts: 0,
-      critPts: 10,
-      swiftPts: 30,
-      keenSensePts: 0,
-      limitBreakPts: 1,
-      optimizedTrainingPts: 2,
-      tier4Main: 'exultation',
-      summary:
-        '140 / 140 оч. (Ст.1–Ст.5): строго 30 Сноровки, 10 Смертоносности и «Изнурительные тренировки» 2/2 (−8% КД) для безотказного 6-секундного ритма «Печати Двух Начал».',
-    }),
+    evolution: SA_333_EVOLUTION_BRANCHES['war-flame'],
     enlightenment: makeSaEnlightenment(
       'inner-source',
       '100 / 101 оч. (остаток 1 очко): полная ветка «Путь Отрешения» (96 оч.) и «Внутренний источник» 2/5 (+1,6% урона и +2,0% набора шэнь) для быстрого выхода на 10 000 / 20 000 / 30 000 шэнь.',
     ),
     leap: makeSaLeap(
-      '70 / 70 оч.: «Несравненная сила» 5/5, «Стремительное восстановление» 5/5 и «Небесный шаг» 3/3 для регулярного вплетения «Властной поступи» (+3 492 шэнь).',
+      '70 / 70 оч.: «Несравненная сила» 5/5 (20), «Стремительное восстановление» 4/5 (16), «Божественное вдохновение» 2/5 (4) и «Небесный шаг» 3/3 (30).',
       false,
     ),
   },
