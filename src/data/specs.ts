@@ -158,7 +158,7 @@ export const SPEC_PROFILES: Record<SpecId, SpecProfile> = {
           defaultCdGemLevel: 9,
           usesCdGem: true,
           skillRole: 'force',
-          note: 'Базовый КД 30 сек. Потоковый луч с высоким изнурением.',
+          note: 'Базовый КД 30 сек. Потоковый луч (~2,9 с в 222) или мгновенный удар (~1,0 с в 333) с высоким изнурением.',
         },
         {
           skillId: 'tempest-blast',
@@ -386,12 +386,12 @@ export const SPEC_PROFILES: Record<SpecId, SpecProfile> = {
           name: { ru: 'Пламенный танец' },
           iconKey: 'merciless-pummel',
           baseCooldownSec: 30,
-          tripodCdDeltaSec: 5,
+          tripodCdDeltaSec: 15,
           defaultCdGemLevel: 9,
           usesCdGem: true,
           skillRole: 'martial',
           shenGain: 1384,
-          note: 'Базовый КД 30 сек (+5 сек от трипода Т2 «Атака двойником» = 35 сек; +1 384 шэнь).',
+          note: 'Базовый КД 30 сек (+10 сек от Т2 «Удар с разворота» и +5 сек от Т3 «Силовые вихри» = 45 сек; +1 384 шэнь).',
         },
         {
           skillId: 'illusion-strike',

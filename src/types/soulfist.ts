@@ -490,6 +490,8 @@ export interface RotationStep {
   isBuffWindow?: boolean;
   /** True for flagship burst skills (World Decimation, Energy Blast, Hyper Awakening, etc.) */
   isKeyBurst?: boolean;
+  /** True when a step inside an Ардопин-Х window does NOT receive its buff (e.g. Hyper Awakening, stance toggle) */
+  ardopinExcluded?: boolean;
   /** Optional animation cancel or spacing cue */
   cancelHint?: string;
   /** Optional Hype budget delta in seconds (negative for Force casts, positive for RS 333 Energy Bullet) */
@@ -514,6 +516,15 @@ export type RotationContext =
   | 'recovery'
   | 'hyper-awakening';
 
+export interface ArdopinWindow {
+  /** Момент активации «Ардопин-Х» на шкале ротации (сек) */
+  startSec: number;
+  /** Длительность действия зелья (10,0 сек в актуальной версии игры) */
+  durationSec: number;
+  /** Короткая подпись полосы действия на шкале */
+  label: string;
+}
+
 export interface RotationScenario {
   id: string;
   title: string;
@@ -525,9 +536,56 @@ export interface RotationScenario {
     end: number;
     label: string;
   };
+  /** Окно действия боевого зелья «Ардопин-Х» (10 с) на шкале времени */
+  ardopinWindow?: ArdopinWindow;
   summary: string;
   coreDifferences?: string;
   steps: RotationStep[];
+}
+
+export type RaidBossId = 'serca' | 'cathedral' | 'belgardin';
+export type RaidGateId = 'g1' | 'g2';
+export type RaidDifficultyId = 'heroic' | 'nightmare';
+export type BuildKey = `${SpecId}-${CoreId}`;
+
+export interface BossPhaseMarker {
+  /** Порог ХП или таймер механики (например, «~60% ХП · ≥91 с») */
+  trigger: string;
+  /** Длительность паузы или эффект (например, «36 с», «отхил +6%») */
+  duration: string;
+  /** Короткое действие для игрока (1 лаконичная фраза) */
+  action: string;
+  emphasis?: 'phase' | 'window' | 'warning';
+}
+
+export interface BossArdopinTiming {
+  /** Роль окна: «Старт · ~100% ХП», «Мид-файт · ~53% ХП», «Финал · ~22% ХП» */
+  slot: string;
+  /** Когда именно пить «Ардопин-Х» (ХП / после какой механики) */
+  when: string;
+  /** Короткое примечание по отмене Силы или отличиям режима */
+  note: string;
+  /** Ключевые усиленные умения внутри 10 с «Ардопина-Х» */
+  skillIds: string[];
+  /** Интерактивный сценарий для загрузки на шкалу ротации */
+  scenario: RotationScenario;
+}
+
+export interface BossGatePlan {
+  gateId: RaidGateId;
+  gateLabel: string;
+  difficultyNote: Record<RaidDifficultyId, string>;
+  phases: Record<RaidDifficultyId, BossPhaseMarker[]>;
+  hyperRule: Record<SpecId, string>;
+  windowsByBuild: Record<BuildKey, BossArdopinTiming[]>;
+}
+
+export interface RaidBossGuide {
+  id: RaidBossId;
+  name: string;
+  subtitle: string;
+  difficultyLabels: Record<RaidDifficultyId, string>;
+  gates: [BossGatePlan, BossGatePlan];
 }
 
 export type DpsProfile =

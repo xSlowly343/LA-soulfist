@@ -80,7 +80,8 @@
       "hype-level-3": "./icons/skills/hype-3.webp",
       "hype-cancel": "./icons/skills/end-hype.webp",
       "spirit-bomb": "./icons/skills/world-decimation.webp",
-      "soulfist": "./icons/skills/class-soulfist.png"
+      "soulfist": "./icons/skills/class-soulfist.png",
+      "ardopin-x": "./icons/skills/ardopin-x.webp"
     },
     "engravings": {
       "adrenaline": "./icons/engravings/adrenaline.webp",
@@ -843,7 +844,9 @@
     "pantheon-rhythmic-tide": "./icons/ark/pantheon-rhythmic-tide.png",
     "ark/pantheon-rhythmic-tide": "./icons/ark/pantheon-rhythmic-tide.png",
     "pantheon-energy-release": "./icons/ark/pantheon-energy-release.png",
-    "ark/pantheon-energy-release": "./icons/ark/pantheon-energy-release.png"
+    "ark/pantheon-energy-release": "./icons/ark/pantheon-energy-release.png",
+    "ardopin-x": "./icons/skills/ardopin-x.webp",
+    "skills/ardopin-x": "./icons/skills/ardopin-x.webp"
   },
   "missing": []
 }
